@@ -1,65 +1,187 @@
 services:
   db:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     environment:
-      POSTGRES_DB: gamificacao
-      POSTGRES_USER: gamificacao
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gamificacao_dev}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-55434}:5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${AF_POSTGRES_ADMIN_PASSWORD:-af_postgres_dev}
+      AF_APRENDIZAGEM_PASSWORD: ${AF_APRENDIZAGEM_PASSWORD:-af_aprendizagem_dev}
+      AF_TREINO_DATABASE_PASSWORD: ${AF_TREINO_DATABASE_PASSWORD:-af_treinamento_dev}
+      AF_IA_DATABASE_PASSWORD: ${AF_IA_DATABASE_PASSWORD:-af_ia_dev}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - af_postgres_data:/var/lib/postgresql/data
+      - ./infra/af/postgres.sh:/docker-entrypoint-initdb.d/20-af.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gamificacao -d gamificacao"]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
       timeout: 3s
-      retries: 12
+      retries: 30
+
+  chaves:
+    build: ./infra/af/chaves
+    volumes:
+      - af_chaves:/privadas
+      - af_chaves_publicas:/publicas
 
   api:
     build: .
     depends_on:
       db:
         condition: service_healthy
+      chaves:
+        condition: service_completed_successfully
     environment:
-      SPRING_PROFILES_ACTIVE: postgres
-      DATABASE_URL: jdbc:postgresql://db:5432/gamificacao
-      DATABASE_USER: gamificacao
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-gamificacao_dev}
-    ports:
-      - "127.0.0.1:${API_PORT:-8080}:8080"
+      SPRING_PROFILES_ACTIVE: postgres,af
+      DATABASE_URL: jdbc:postgresql://db:5432/af_aprendizagem
+      DATABASE_USER: af_aprendizagem
+      DATABASE_PASSWORD: ${AF_APRENDIZAGEM_PASSWORD:-af_aprendizagem_dev}
+      AF_DEMO_PASSWORD: ${AF_DEMO_PASSWORD:-AfGrupo5Demo!}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=72"
+    mem_limit: 768m
+    volumes:
+      - af_chaves:/keys:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health"]
       interval: 5s
       timeout: 3s
-      retries: 12
-      start_period: 10s
+      retries: 24
+
+  treinamento:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        AF_SERVICE: treinamento
+    depends_on:
+      db:
+        condition: service_healthy
+      chaves:
+        condition: service_completed_successfully
+    environment:
+      AF_TREINO_DATABASE_PASSWORD: ${AF_TREINO_DATABASE_PASSWORD:-af_treinamento_dev}
+      AF_AMQP_PASSWORD: ${AF_AMQP_PASSWORD:-af_rabbit_dev}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=72"
+    mem_limit: 512m
+    volumes:
+      - af_chaves_publicas:/keys:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  ia:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        AF_SERVICE: ia
+    depends_on:
+      db:
+        condition: service_healthy
+      chaves:
+        condition: service_completed_successfully
+    environment:
+      AF_IA_DATABASE_PASSWORD: ${AF_IA_DATABASE_PASSWORD:-af_ia_dev}
+      AF_CHAT_MODEL: ${AF_CHAT_MODEL:-qwen3:1.7b}
+      AF_EMBEDDING_MODEL: nomic-embed-text
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=72"
+    mem_limit: 512m
+    volumes:
+      - af_chaves_publicas:/keys:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  rabbitmq:
+    image: rabbitmq:4.2-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: af
+      RABBITMQ_DEFAULT_PASS: ${AF_AMQP_PASSWORD:-af_rabbit_dev}
+    volumes:
+      - af_rabbit:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  ml:
+    build: ./services/ml
+    volumes:
+      - af_modelos:/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  worker:
+    build: ./services/ml
+    init: true
+    command: ["python", "-m", "af_ml.worker"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      AF_AMQP_PASSWORD: ${AF_AMQP_PASSWORD:-af_rabbit_dev}
+    volumes:
+      - af_modelos:/models
+
+  ollama:
+    image: ollama/ollama:0.13.2
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: 2
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_CONTEXT_LENGTH: 3072
+    volumes:
+      - af_ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  modelos:
+    image: ollama/ollama:0.13.2
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      AF_CHAT_MODEL: ${AF_CHAT_MODEL:-qwen3:1.7b}
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        for modelo in nomic-embed-text "$$AF_CHAT_MODEL"; do
+          for tentativa in 1 2 3; do
+            if ollama show "$$modelo" >/dev/null 2>&1 || ollama pull "$$modelo"; then break; fi
+            [ "$$tentativa" != 3 ] || exit 1
+            sleep 5
+          done
+        done
 
   frontend:
-    build: ./frontend
-    depends_on:
-      api:
-        condition: service_healthy
+    build:
+      context: ./frontend
+      args:
+        VITE_AF: "true"
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    volumes:
+      - ./infra/af/gateway.conf:/etc/nginx/conf.d/default.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/"]
       interval: 5s
       timeout: 3s
       retries: 12
 
-  pgadmin:
-    image: dpage/pgadmin4:9.17
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@grupo5.dev}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin_dev}
-    ports:
-      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
-
 volumes:
-  postgres_data:
-  pgadmin_data:
+  af_postgres_data:
+  af_chaves:
+  af_chaves_publicas:
+  af_rabbit:
+  af_modelos:
+  af_ollama:

@@ -3,6 +3,7 @@ FROM eclipse-temurin:26-jdk-alpine AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
+COPY services/security/ services/security/
 RUN chmod +x mvnw
 COPY src/ src/
 RUN for attempt in 1 2 3; do \

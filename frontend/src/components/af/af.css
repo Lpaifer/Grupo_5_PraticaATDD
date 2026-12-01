@@ -1,0 +1,113 @@
+.af-shell {
+  min-height: 100vh;
+  color: #12312f;
+  background: #f0f5f3;
+  font-family: system-ui, sans-serif;
+}
+
+.af-shell h1, .af-shell h2, .af-shell h3 {
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.af-shell h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.6rem, 4vw, 2.25rem);
+}
+
+.af-shell h2 { margin: 0 0 .9rem; font-size: 1.16rem; }
+.af-shell h3 { margin: 0 0 .45rem; font-size: 1rem; }
+
+.af-bar {
+  padding: .9rem clamp(1rem, 4vw, 3rem);
+  background: #143b35;
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.af-conteudo { max-width: 1180px; margin: auto; padding: 1.2rem clamp(1rem, 4vw, 2rem) 3rem; }
+.af-login { max-width: 410px; margin: 8vh auto; }
+.af-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.5rem; }
+.af-inline { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.af-spread { justify-content: space-between; }
+.af-spread h2 { margin-bottom: .25rem; }
+.af-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: start; gap: 1rem; }
+.af-notas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+
+.af-card {
+  padding: clamp(1rem, 4vw, 1.45rem);
+  border: 1px solid #d6e2db;
+  border-radius: .9rem;
+  background: #fff;
+}
+
+.af-form, .af-form label { display: grid; gap: .5rem; }
+.af-form { gap: .85rem; }
+.af-form button { justify-self: start; }
+.af-form .af-checkbox { grid-template-columns: auto 1fr; align-items: start; }
+
+.af-card input, .af-card select, .af-card textarea {
+  padding: .68rem;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #9fb8ae;
+  border-radius: .45rem;
+  background: #fff;
+}
+
+.af-card textarea { resize: vertical; }
+.af-card input[type='checkbox'] { margin-top: .4rem; accent-color: #126b57; }
+.af-card input:focus-visible, .af-card textarea:focus-visible, .af-card select:focus-visible,
+.af-card button:focus-visible, .af-nav button:focus-visible, .af-bar button:focus-visible {
+  outline: 3px solid #be7c26;
+  outline-offset: 2px;
+}
+
+.af-card button, .af-nav button, .af-bar button {
+  padding: .55rem .85rem;
+  border: 1px solid #126b57;
+  border-radius: .45rem;
+  color: #fff;
+  background: #126b57;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.af-card button:disabled { opacity: .58; cursor: wait; }
+.af-card .af-secondary, .af-bar .af-secondary, .af-nav button:not([aria-current]) {
+  color: #154b3d;
+  border-color: #bfd5cc;
+  background: #f6fbf8;
+}
+
+.af-lista { display: grid; gap: .55rem; list-style: none; padding: 0; margin: .6rem 0 0; }
+.af-lista > li {
+  display: grid;
+  gap: .35rem;
+  padding: .75rem;
+  border: 1px solid #dfeae4;
+  border-radius: .55rem;
+  overflow-wrap: anywhere;
+}
+.af-lista button { justify-self: start; }
+.af-acoes { display: grid; gap: .45rem; padding-left: 1rem; }
+.af-acoes small { display: block; }
+.af-acoes button { margin-top: .3rem; }
+.af-lista small { color: #3d534b; }
+.af-status { padding: .15rem .5rem; border-radius: .35rem; background: #e6f4e9; color: #174a35; font-size: .83rem; }
+.af-result { margin-top: 1rem; }
+.af-result blockquote { border-left: 2px solid #126b57; padding-left: .6rem; margin: .3rem 0; }
+.af-demo { margin-top: .8rem; font-size: .9rem; }
+.af-aviso, .af-erro { margin-top: .65rem; padding: .55rem .75rem; border-radius: .35rem; overflow-wrap: anywhere; }
+.af-aviso { background: #dff3e7; color: #184f32; }
+.af-erro { background: #f8e5df; color: #862813; }
+
+@media (max-width: 700px) {
+  .af-grid { grid-template-columns: 1fr; }
+  .af-login { margin: 2rem 1rem; }
+}

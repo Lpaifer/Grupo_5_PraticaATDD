@@ -31,6 +31,19 @@
     </properties>
     <dependencies>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit</artifactId>
             <version>1.4.2</version>
@@ -90,6 +103,21 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>af-security</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>add-source</goal></goals>
+                        <configuration>
+                            <sources><source>${project.basedir}/services/security/src/main/java</source></sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
 
             <plugin>
                 <groupId>org.springframework.boot</groupId>
@@ -117,6 +145,7 @@
                             <!-- O ponto de entrada não contém regras de negócio. -->
                             <excludes>
                                 <exclude>**/Grupo5PraticaAtddApplication.class</exclude>
+                                <exclude>**/af/**</exclude>
                             </excludes>
                         </configuration>
                         <goals>
@@ -124,11 +153,21 @@
                         </goals>
                     </execution>
                     <execution>
+                        <id>jacoco-af-report</id>
+                        <phase>verify</phase>
+                        <configuration>
+                            <includes><include>**/af/**</include></includes>
+                            <outputDirectory>${project.reporting.outputDirectory}/jacoco-af</outputDirectory>
+                        </configuration>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                    <execution>
                         <id>jacoco-check</id>
                         <phase>verify</phase>
                         <configuration>
                             <excludes>
                                 <exclude>**/Grupo5PraticaAtddApplication.class</exclude>
+                                <exclude>**/af/**</exclude>
                             </excludes>
                             <rules>
                                 <rule>

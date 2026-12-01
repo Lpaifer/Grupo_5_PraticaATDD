@@ -1,0 +1,16 @@
+{
+  "data": "2026-12-01",
+  "ambiente": "Docker Desktop 27.1.1 / Compose 2.29.1 / 16 CPUs virtuais / 7.76 GiB",
+  "rota": "POST /api/avaliacoes/{id}/classificacao pelo Nginx",
+  "usuariosVirtuais": 300,
+  "contasSinteticasUsadas": 1,
+  "duracaoMedidaSegundos": 45,
+  "aquecimentoSegundos": 10,
+  "pausaEntreConsultasSegundos": 1.0,
+  "requisicoes": 9131,
+  "falhas": 0,
+  "p95Ms": 1152.13,
+  "mediaMs": 466.39,
+  "percentualSucessoAte2s": 100.0,
+  "metaAtendida": true
+}
