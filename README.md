@@ -50,7 +50,7 @@ O cadastro de colaboradores e cursos reaproveita a AC1. As conclusões, recompen
 | Beatriz Canaveze Fontolan Soares · 235099 | **AF-02 · Acompanhar evolução** | RF02 | O histórico individual mostra notas, datas, níveis e versões calculadas. [Tela](frontend/src/components/af/AfAvaliacoes.vue) |
 | Leonardo Godinho da Silva · 236764 | **AF-03 · Classificar no FastAPI** | RF02 | O endpoint interno recebe as três notas e devolve nível e versão do modelo ativo. [API Python](services/ml/af_ml/api.py) |
 | Leonardo Godinho da Silva · 236764 | **AF-04 · Integrar classificação e histórico** | RF02, RNF01 | Aprendizagem consulta o FastAPI e grava o resultado. Uma indisponibilidade mantém a avaliação para nova tentativa. [Adapter REST](src/main/java/org/example/grupo_5_praticaatdd/af/PrevisaoFastApi.java) |
-| Lucas Paifer · 236576 | **AF-05 · Solicitar treinamento** | RF05, RNF02 | A API registra job e outbox na mesma transação e retorna `202` com ID. [Persistência](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) |
+| Lucas Paifer · 236576 | **AF-05 · Solicitar treinamento** | RF05, RNF02 | O gestor pode iniciar uma nova tentativa a partir de um treino com falha. A API registra o novo job e a outbox na mesma transação, preserva o original e vincula as duas solicitações. [Persistência](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) |
 | Lucas Paifer · 236576 | **AF-06 · Acompanhar treinamento** | RF05 | O painel exibe estado, versão concluída ou código de falha. Eventos repetidos não revertem estados terminais. [Painel](frontend/src/components/af/AfTreinos.vue) |
 | Matheus Arizono · 235912 | **AF-07 · Disponibilizar fontes** | RF03 | A IA indexa três guias fictícios e lista título e versão. Reiniciar a IA preserva as fontes disponíveis. [Corpus](services/ia/src/main/resources/db/migration/V1__corpus_e_orientacao.sql) |
 | Matheus Arizono · 235912 | **AF-08 · Recomendar com RAG** | RF03 | A resposta indica curso do catálogo com trecho da fonte. Uma pergunta fora do corpus recebe `SEM_EVIDENCIA`. [Busca vetorial](services/ia/src/main/java/br/af/ia/CorpusPgvector.java) |
@@ -206,7 +206,7 @@ O fluxo de treinamento começa em `POST /api/treinamentos`. Job e outbox são gr
 | --- | --- |
 | Autenticação e catálogo | `POST /api/auth/login` emite JWT. `GET /api/cursos` consulta o catálogo. |
 | Avaliações | `POST /api/avaliacoes` salva notas inteiras de 0 a 10. `GET /api/avaliacoes` lista o histórico do titular. `POST /api/avaliacoes/{id}/classificacao` devolve nível e versão. |
-| Treinamento | `POST /api/treinamentos` aceita `versaoDataset` e `Idempotency-Key`. Repetir o pedido com a mesma chave retorna o mesmo job. `GET /api/treinamentos` lista os pedidos do gestor. |
+| Treinamento | `POST /api/treinamentos` aceita `versaoDataset` e `Idempotency-Key`. `POST /api/treinamentos/{id}/retentativas` usa o dataset do treino com falha e devolve `202` com um novo `jobId` e o `jobOrigemId`. Repetir a mesma solicitação com a mesma chave devolve o mesmo job. `GET /api/treinamentos` lista os pedidos do gestor. |
 | RAG | `GET /api/ia/fontes` lista guias indexados. `POST /api/ia/recomendacoes` apresenta cursos, fontes e trechos ou devolve `SEM_EVIDENCIA`. |
 | Orientação | `POST /api/ia/planos` exige consentimento para gerar rascunho. `POST /api/ia/planos/{id}/decisao` aprova ou rejeita. `PATCH /api/ia/planos/{id}/acoes/{acaoId}` registra progresso. |
 
