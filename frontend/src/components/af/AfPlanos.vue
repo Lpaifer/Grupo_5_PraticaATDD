@@ -83,6 +83,8 @@ onMounted(async () => {
             </div>
             <span>{{ plano.objetivo }}</span>
             <small>Gerado em {{ dataCurta(plano.criadoEm) }}</small>
+            <small v-if="plano.autorizadoEm">Leitura do histórico autorizada em {{ dataCurta(plano.autorizadoEm) }}</small>
+            <small v-else>Autorização não registrada</small>
             <ul class="af-acoes">
               <li v-for="acao in plano.acoes" :key="acao.id">
                 {{ acao.descricao }}

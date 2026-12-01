@@ -15,18 +15,20 @@ import org.springframework.transaction.annotation.Transactional;
 class PlanosJdbc implements Orientacao.Planos {
     private final JdbcClient banco;
     private record Cabecalho(UUID id, String objetivo, String titulo, Orientacao.Estado estado,
-                             String ferramentas, Instant criadoEm, Instant decididoEm) { }
+                             String ferramentas, Instant criadoEm, Instant decididoEm, Instant autorizadoEm) { }
 
     PlanosJdbc(JdbcClient banco) { this.banco = banco; }
 
     @Override
     @Transactional
-    public Orientacao.Plano criar(String titular, String objetivo, String titulo, List<Orientacao.Acao> acoes) {
+    public Orientacao.Plano criar(String titular, String objetivo, String titulo, List<Orientacao.Acao> acoes,
+                                 Instant autorizadoEm) {
         UUID id = UUID.randomUUID();
         banco.sql("""
-                insert into af_planos(id, titular, objetivo, titulo, estado, ferramentas)
-                values (?, ?, ?, ?, 'RASCUNHO', 'listar_cursos,listar_historico')
-                """).param(id).param(titular).param(objetivo).param(titulo).update();
+                insert into af_planos(id, titular, objetivo, titulo, estado, ferramentas, autorizado_em)
+                values (?, ?, ?, ?, 'RASCUNHO', 'listar_cursos,listar_historico', ?)
+                """).param(id).param(titular).param(objetivo).param(titulo)
+                .param(autorizadoEm.atOffset(java.time.ZoneOffset.UTC)).update();
         for (var acao : acoes) {
             banco.sql("insert into af_acoes(plano_id, id, descricao, curso_id, curso) values (?, ?, ?, ?, ?)")
                     .param(id).param(acao.id()).param(acao.descricao()).param(acao.cursoId())
@@ -84,14 +86,16 @@ class PlanosJdbc implements Orientacao.Planos {
                 .param(plano.id()).query((rs, n) -> new Orientacao.Acao(rs.getInt("id"), rs.getString("descricao"),
                         rs.getLong("curso_id"), rs.getString("curso"), rs.getBoolean("concluida"))).list();
         return new Orientacao.Plano(plano.id(), plano.objetivo(), plano.titulo(), plano.estado(),
-                List.of(plano.ferramentas().split(",")), plano.criadoEm(), plano.decididoEm(), acoes);
+                List.of(plano.ferramentas().split(",")), plano.criadoEm(), plano.decididoEm(), plano.autorizadoEm(), acoes);
     }
 
     private static Cabecalho cabecalho(ResultSet rs, int linha) throws SQLException {
         var decidido = rs.getObject("decidido_em", OffsetDateTime.class);
+        var autorizado = rs.getObject("autorizado_em", OffsetDateTime.class);
         return new Cabecalho(rs.getObject("id", UUID.class), rs.getString("objetivo"), rs.getString("titulo"),
                 Orientacao.Estado.valueOf(rs.getString("estado")), rs.getString("ferramentas"),
                 rs.getObject("criado_em", OffsetDateTime.class).toInstant(),
-                decidido == null ? null : decidido.toInstant());
+                decidido == null ? null : decidido.toInstant(),
+                autorizado == null ? null : autorizado.toInstant());
     }
 }
