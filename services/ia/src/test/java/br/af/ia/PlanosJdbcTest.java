@@ -25,10 +25,12 @@ class PlanosJdbcTest {
         banco = JdbcClient.create(conexao);
         // Apenas as tabelas de planos: o corpus utiliza a extensão pgvector do PostgreSQL.
         executar(sql("V1__corpus_e_orientacao.sql").split("CREATE TABLE af_planos", 2)[1]
-                .transform(restante -> "CREATE TABLE af_planos" + restante));
+                .transform(restante -> "CREATE TABLE af_planos" + restante)
+                .replace("CHECK (estado", "CONSTRAINT af_planos_estado_check CHECK (estado"));
         banco.sql("insert into af_planos(id, titular, objetivo, titulo, estado, ferramentas) "
                 + "values (?, 'ana', 'Antigo', 'Antigo', 'RASCUNHO', 'listar_historico')").param(antigo).update();
         executar(sql("V20261201233009__af09_autorizacao_do_historico.sql"));
+        executar(sql("V20261202233010__af10_conclusao_do_plano.sql"));
         planos = new PlanosJdbc(banco);
     }
 

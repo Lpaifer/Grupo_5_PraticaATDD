@@ -76,6 +76,55 @@ class OrientacaoHttpTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void conclusaoRetornaEstadoEResumoAtualizadosInclusiveNaConsulta() throws Exception {
+        var id = UUID.randomUUID();
+        var finalizado = new Orientacao.Plano(id, "Objetivo", "Plano", Orientacao.Estado.CONCLUIDO,
+                List.of("listar_historico"), Instant.now(), Instant.now(), Instant.parse("2026-12-01T18:30:00Z"),
+                List.of(new Orientacao.Acao(1, "Praticar", 1, "Curso", true)));
+        when(orientacao.concluir("ana", id, 1)).thenReturn(finalizado);
+        when(orientacao.buscar("ana", id)).thenReturn(finalizado);
+        when(orientacao.listar("ana")).thenReturn(List.of(finalizado));
+        for (int tentativa = 0; tentativa < 2; tentativa++) {
+            http.perform(patch("/api/ia/planos/" + id + "/acoes/1")
+                    .contentType("application/json").content("{\"concluida\":true}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.estado").value("CONCLUIDO"))
+                    .andExpect(jsonPath("$.progresso.totalAcoes").value(1))
+                    .andExpect(jsonPath("$.progresso.acoesConcluidas").value(1))
+                    .andExpect(jsonPath("$.progresso.percentual").value(100))
+                    .andExpect(jsonPath("$.autorizadoEm").value("2026-12-01T18:30:00Z"));
+        }
+        http.perform(get("/api/ia/planos/" + id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.progresso.percentual").value(100));
+        http.perform(get("/api/ia/planos")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].estado").value("CONCLUIDO"))
+                .andExpect(jsonPath("$[0].progresso.percentual").value(100));
+        verify(orientacao, times(2)).concluir("ana", id, 1);
+    }
+
+    @Test
+    void conclusaoSemTitularidadeRetorna404EEstadoInvalidoRetorna409() throws Exception {
+        var id = UUID.randomUUID();
+        when(orientacao.concluir("ana", id, 1)).thenThrow(new Orientacao.NaoEncontrado());
+        http.perform(patch("/api/ia/planos/" + id + "/acoes/1")
+                .contentType("application/json").content("{\"concluida\":true}"))
+                .andExpect(status().isNotFound());
+        doThrow(new Orientacao.Conflito()).when(orientacao).concluir("ana", id, 1);
+        http.perform(patch("/api/ia/planos/" + id + "/acoes/1")
+                .contentType("application/json").content("{\"concluida\":true}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void naoPermiteDesfazerConclusaoNemOmitirConfirmacao() throws Exception {
+        for (var corpo : List.of("{}", "{\"concluida\":null}", "{\"concluida\":false}")) {
+            http.perform(patch("/api/ia/planos/" + UUID.randomUUID() + "/acoes/1")
+                    .contentType("application/json").content(corpo)).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(orientacao);
+    }
+
     private Orientacao.Plano plano(Instant autorizadoEm) {
         return new Orientacao.Plano(UUID.randomUUID(), "Objetivo", "Plano", Orientacao.Estado.RASCUNHO,
                 List.of("listar_historico"), Instant.now(), null, autorizadoEm, List.of());

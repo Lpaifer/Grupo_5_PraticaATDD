@@ -7,7 +7,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 final class Orientacao {
-    enum Estado { RASCUNHO, ATIVO, REJEITADO }
+    enum Estado { RASCUNHO, ATIVO, REJEITADO, CONCLUIDO }
     record Identidade(String titular, String token) { }
     record Fonte(String id, String titulo, String versao, String curso, String trecho) { }
     record Curso(long id, String nome) { }
@@ -17,8 +17,15 @@ final class Orientacao {
     record AcaoProposta(String descricao, long cursoId) { }
     record Rascunho(String titulo, List<AcaoProposta> acoes) { }
     record Acao(int id, String descricao, long cursoId, String curso, boolean concluida) { }
+    record Progresso(int totalAcoes, long acoesConcluidas, int percentual) { }
     record Plano(UUID id, String objetivo, String titulo, Estado estado, List<String> ferramentas,
-                 Instant criadoEm, Instant decididoEm, Instant autorizadoEm, List<Acao> acoes) { }
+                 Instant criadoEm, Instant decididoEm, Instant autorizadoEm, List<Acao> acoes) {
+        public Progresso getProgresso() {
+            long concluidas = acoes.stream().filter(Acao::concluida).count();
+            int percentual = acoes.isEmpty() ? 0 : (int) Math.round(100.0 * concluidas / acoes.size());
+            return new Progresso(acoes.size(), concluidas, percentual);
+        }
+    }
 
     interface Indice {
         List<Fonte> prontas();
