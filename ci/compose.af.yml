@@ -1,0 +1,23 @@
+services:
+  frontend:
+    ports: !reset []
+
+  af-aceite:
+    image: python:3.12-slim-bookworm
+    profiles: ["af-validation"]
+    volumes:
+      - ./scripts/af-aceite.py:/verificar.py:ro
+    environment:
+      AF_DEMO_PASSWORD: ${AF_DEMO_PASSWORD:-AfGrupo5Demo!}
+    command: ["python", "-u", "/verificar.py", "--base", "http://frontend"]
+
+  cypress-af:
+    profiles: ["af-validation"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.cypress
+    environment:
+      CYPRESS_BASE_URL: http://frontend:80
+      AF_DEMO_PASSWORD: ${AF_DEMO_PASSWORD:-AfGrupo5Demo!}
+    command: ["--browser", "chrome", "--config-file", "cypress.af.config.js"]
+    shm_size: 1gb

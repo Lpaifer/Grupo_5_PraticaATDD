@@ -19,6 +19,10 @@ def homolCompose(String args, boolean allowFailure = false) {
     return runCmd("docker compose -p grupo5-homol -f docker-compose.homol.yml ${args}", allowFailure)
 }
 
+def afCompose(String args, boolean allowFailure = false) {
+    return runCmd("docker compose -p ${env.CI_PROJECT}-af -f compose.yaml -f ci/compose.af.yml ${args}", allowFailure)
+}
+
 def collectFiles(String container, String source, String destination) {
     String localPath = isUnix() ? destination : destination.replace('/', '\\')
     runCmd(isUnix() ? "mkdir -p '${localPath}'" : "if not exist \"${localPath}\" mkdir \"${localPath}\"")
@@ -36,6 +40,8 @@ pipeline {
     parameters {
         booleanParam(name: 'DEPLOY_HOMOL', defaultValue: true,
             description: 'Implantar HOMOL e executar smoke checks/Cypress após aprovação do CI.')
+        booleanParam(name: 'VALIDAR_AF', defaultValue: false,
+            description: 'Validar microsserviços da AF, incluindo Ollama real e Cypress pelo gateway.')
     }
     environment {
         API_IMAGE = 'grupo5-api'
@@ -82,7 +88,7 @@ pipeline {
                 always {
                     junit testResults: 'target/surefire-reports/TEST-*.xml,target/failsafe-reports/TEST-*.xml',
                         allowEmptyResults: true
-                    archiveArtifacts artifacts: 'target/site/jacoco/**,target/*.jar', allowEmptyArchive: true
+                    archiveArtifacts artifacts: 'target/site/jacoco/**,target/site/jacoco-af/**,target/*.jar', allowEmptyArchive: true
                     publishHTML(target: [reportDir: 'target/site/jacoco', reportFiles: 'index.html',
                         reportName: 'JaCoCo', keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
                 }
@@ -100,6 +106,33 @@ pipeline {
             steps {
                 script {
                     homolCompose('build api frontend')
+                }
+            }
+        }
+        stage('AF - Microsserviços e Cypress') {
+            when { expression { params.VALIDAR_AF } }
+            steps {
+                script {
+                    runCmd(isUnix() ? 'mkdir -p artifacts/af' : 'if not exist artifacts\\af mkdir artifacts\\af')
+                    afCompose('config --quiet')
+                    afCompose('up -d --build')
+                    afCompose('--profile af-validation run --rm --no-deps af-aceite > artifacts/af/aceite.log 2>&1')
+                    try {
+                        afCompose("--profile af-validation run --build --no-deps --name ${env.CI_PROJECT}-cypress-af cypress-af")
+                    } finally {
+                        collectFiles("${env.CI_PROJECT}-cypress-af", '/e2e/cypress', 'artifacts/af/cypress')
+                    }
+                }
+            }
+            post {
+                always {
+                    script {
+                        afCompose('ps -a > artifacts/af/status.txt', true)
+                        afCompose('logs --no-color --tail=100 > artifacts/af/compose.log', true)
+                        afCompose('--profile af-validation down --volumes --remove-orphans', true)
+                    }
+                    junit testResults: 'artifacts/af/cypress/reports/*.xml', allowEmptyResults: true
+                    archiveArtifacts artifacts: 'artifacts/af/**', allowEmptyArchive: true
                 }
             }
         }

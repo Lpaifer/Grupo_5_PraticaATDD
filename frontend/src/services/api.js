@@ -1,22 +1,34 @@
 const API_URL = ''
+let token = ''
 
-async function apiRequest(endpoint, options = {}) {
+export function usarToken(valor) {
+  token = valor
+}
+
+export async function apiRequest(endpoint, options = {}) {
   let response
 
   try {
     response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
-      ...options,
     })
   } catch (error) {
     throw new Error('Backend indisponível', { cause: error })
   }
 
   if (!response.ok) {
-    throw new Error(`Erro na API: ${response.status}`)
+    if (response.status === 401 && token) {
+      window.dispatchEvent(new Event('af-sessao-expirada'))
+    }
+    const problema = await response.json().catch(() => ({}))
+    const mensagem = problema.detail
+      || (response.status === 401 ? 'Credenciais inválidas ou sessão expirada.' : `Erro na API: ${response.status}`)
+    throw new Error(mensagem)
   }
 
   try {

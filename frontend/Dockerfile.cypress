@@ -8,5 +8,6 @@ RUN for attempt in 1 2 3; do \
       sleep 3; \
     done
 COPY cypress.config.js ./
+COPY cypress.af.config.js ./
 COPY cypress/ cypress/
 ENTRYPOINT ["cypress", "run"]

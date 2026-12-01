@@ -9,6 +9,8 @@ RUN for attempt in 1 2 3; do \
       sleep 3; \
     done
 COPY . .
+ARG VITE_AF=false
+ENV VITE_AF=${VITE_AF}
 RUN npm run build
 
 FROM nginx:alpine

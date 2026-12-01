@@ -2,6 +2,7 @@ FROM eclipse-temurin:26-jdk-alpine
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
+COPY services/security/ services/security/
 RUN chmod +x mvnw && \
     for attempt in 1 2 3; do \
       ./mvnw -B -ntp -DskipTests dependency:go-offline && exit 0; \

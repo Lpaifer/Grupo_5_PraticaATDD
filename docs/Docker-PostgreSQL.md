@@ -2,6 +2,8 @@
 
 Verificação realizada em 13/09/2026 com Docker Desktop 27.1.1, Docker Compose v2.29.1 e PostgreSQL 17.11.
 
+Para reproduzir esta evidência histórica, use `docker compose -f docker-compose.ac2.yml` como prefixo dos comandos abaixo. O Compose padrão da raiz executa a Avaliação Final. [Execução da AF](../README.md#executar-a-af)
+
 Após `docker compose up --build -d`, `docker compose ps` mostrou os quatro serviços ativos: frontend em `127.0.0.1:5173`, API saudável em `127.0.0.1:8080`, banco saudável em `127.0.0.1:55434` e pgAdmin em `127.0.0.1:5050`. A página de login do pgAdmin respondeu HTTP 200; de dentro do contêiner, o nome `db` foi resolvido na rede Docker. O log da API confirmou `jdbc:postgresql://db:5432/gamificacao`, driver PostgreSQL e versão 17.11.
 
 Pela API, foram cadastrados o curso `Curso Docker PostgreSQL` (ID 1) e o aluno `Aluno Evidencia Docker` (ID 1). Uma conclusão com nota `7.0` e `concluido=true` retornou:
