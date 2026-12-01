@@ -53,7 +53,7 @@ describe('AF pelo gateway', () => {
     })
   })
 
-  it('permite ao gestor solicitar e acompanhar um trabalho de treinamento', () => {
+  it('permite ao gestor solicitar, acompanhar e filtrar trabalhos de treinamento', () => {
     entrar('gestor')
     cy.contains('h1', 'Treinamentos de ML')
     cy.intercept('POST', '/api/treinamentos').as('solicitar')
@@ -63,6 +63,56 @@ describe('AF pelo gateway', () => {
       cy.contains('.af-lista > li', response.body.jobId, { timeout: 20000 })
         .should('contain.text', 'Concluído')
         .and('contain.text', 'ml-')
+
+      cy.get('select[name=estado-treino]').select('FALHOU')
+      cy.contains('.af-lista > li', response.body.jobId).should('not.exist')
+      cy.intercept('GET', '/api/treinamentos').as('atualizar')
+      cy.contains('button', 'Atualizar').click()
+      cy.wait('@atualizar').its('response.statusCode').should('eq', 200)
+      cy.get('select[name=estado-treino]').should('have.value', 'FALHOU')
+      cy.contains('.af-lista > li', response.body.jobId).should('not.exist')
+
+      cy.get('select[name=estado-treino]').select('CONCLUIDO')
+      cy.contains('.af-lista > li', response.body.jobId).should('be.visible')
     })
+  })
+
+  it('mostra a origem da nova tentativa e mantém a falha original no filtro', () => {
+    const falha = {
+      jobId: '44bbeddc-b818-46cc-8775-e2c08b872c83',
+      versaoDataset: 'comunicacao-v2',
+      status: 'FALHOU',
+      codigoErro: 'TREINO_FALHOU',
+      criadoEm: '2026-12-01T19:00:00Z',
+    }
+    const tentativa = {
+      jobId: 'a28e5939-ccf5-4cfc-99f7-3b6d40eaebf1',
+      jobOrigemId: falha.jobId,
+      versaoDataset: falha.versaoDataset,
+      status: 'PENDENTE',
+      criadoEm: '2026-12-01T19:01:00Z',
+    }
+    const jobs = [falha]
+    cy.intercept('GET', '/api/treinamentos', pedido => pedido.reply({ body: jobs }))
+    cy.intercept('POST', `/api/treinamentos/${falha.jobId}/retentativas`, pedido => {
+      expect(pedido.headers['idempotency-key']).to.match(/^[a-f0-9]{32}$/)
+      jobs.unshift(tentativa)
+      pedido.reply({ statusCode: 202, body: tentativa })
+    }).as('retentativa')
+
+    entrar('gestor')
+    cy.get('select[name=estado-treino]').select('FALHOU')
+    cy.contains('.af-lista > li', falha.jobId).within(() => {
+      cy.contains('button', 'Tentar novamente').click()
+    })
+    cy.wait('@retentativa').its('response.statusCode').should('eq', 202)
+    cy.contains('[role=status]', `Nova tentativa registrada: ${tentativa.jobId}`).should('be.visible')
+    cy.contains('.af-lista > li', falha.jobId).should('contain.text', 'Falhou')
+    cy.contains('.af-lista > li', tentativa.jobId).should('not.exist')
+
+    cy.get('select[name=estado-treino]').select('PENDENTE')
+    cy.contains('.af-lista > li', tentativa.jobId)
+      .should('contain.text', `Tentativa do treino ${falha.jobId}`)
+      .and('contain.text', 'Pendente')
   })
 })

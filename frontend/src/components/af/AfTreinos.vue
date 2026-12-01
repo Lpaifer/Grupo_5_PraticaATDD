@@ -1,15 +1,19 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { apiRequest } from '../../services/api'
 import { dataCurta } from '../../services/af'
 
 const versaoDataset = ref('comunicacao-v2')
 const chaves = new Map()
 const jobs = ref([])
+const filtroEstado = ref('')
 const enviando = ref(false)
 const erro = ref('')
 const aviso = ref('')
 const estados = { PENDENTE: 'Pendente', EM_EXECUCAO: 'Em execução', CONCLUIDO: 'Concluído', FALHOU: 'Falhou' }
+const jobsVisiveis = computed(() => filtroEstado.value
+  ? jobs.value.filter(job => job.status === filtroEstado.value)
+  : jobs.value)
 let intervalo
 let carregando = false
 
@@ -91,9 +95,18 @@ onUnmounted(() => clearInterval(intervalo))
           <h2>Minhas solicitações</h2>
           <button type="button" class="af-secondary" @click="carregar">Atualizar</button>
         </div>
+        <div class="af-form">
+          <label>Filtrar por estado
+            <select v-model="filtroEstado" name="estado-treino">
+              <option value="">Todos os estados</option>
+              <option v-for="(rotulo, valor) in estados" :key="valor" :value="valor">{{ rotulo }}</option>
+            </select>
+          </label>
+        </div>
         <p v-if="jobs.length === 0">Nenhuma solicitação registrada.</p>
+        <p v-else-if="jobsVisiveis.length === 0" role="status">Nenhuma solicitação com este estado.</p>
         <ul v-else class="af-lista" aria-live="polite">
-          <li v-for="job in jobs" :key="job.jobId">
+          <li v-for="job in jobsVisiveis" :key="job.jobId">
             <div class="af-inline af-spread">
               <strong>{{ job.versaoDataset }}</strong>
               <span class="af-status">{{ estados[job.status] }}</span>
