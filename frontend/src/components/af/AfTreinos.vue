@@ -1,15 +1,19 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { apiRequest } from '../../services/api'
-import { dataCurta, enviar } from '../../services/af'
+import { dataCurta } from '../../services/af'
 
 const versaoDataset = ref('comunicacao-v2')
-const chave = ref(null)
+const chaves = new Map()
 const jobs = ref([])
+const filtroEstado = ref('')
 const enviando = ref(false)
 const erro = ref('')
 const aviso = ref('')
 const estados = { PENDENTE: 'Pendente', EM_EXECUCAO: 'Em execução', CONCLUIDO: 'Concluído', FALHOU: 'Falhou' }
+const jobsVisiveis = computed(() => filtroEstado.value
+  ? jobs.value.filter(job => job.status === filtroEstado.value)
+  : jobs.value)
 let intervalo
 let carregando = false
 
@@ -25,30 +29,42 @@ async function carregar() {
   }
 }
 
-function chaveDaSolicitacao() {
-  if (chave.value?.dataset !== versaoDataset.value) {
+function chaveDaSolicitacao(acao) {
+  if (!chaves.has(acao)) {
     const bytes = crypto.getRandomValues(new Uint8Array(16))
     const valor = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-    chave.value = { dataset: versaoDataset.value, valor }
+    chaves.set(acao, valor)
   }
-  return chave.value.valor
+  return chaves.get(acao)
 }
 
-async function solicitar() {
+async function registrar(rota, acao, corpo, mensagem) {
   erro.value = ''
   aviso.value = ''
   enviando.value = true
   try {
-    const job = await enviar('/api/treinamentos', { versaoDataset: versaoDataset.value }, 'POST',
-      { 'Idempotency-Key': chaveDaSolicitacao() })
-    chave.value = null
-    aviso.value = `Solicitação registrada: ${job.jobId}`
+    const job = await apiRequest(rota, {
+      method: 'POST',
+      body: corpo,
+      headers: { 'Idempotency-Key': chaveDaSolicitacao(acao) },
+    })
+    chaves.delete(acao)
+    aviso.value = `${mensagem}: ${job.jobId}`
     await carregar()
   } catch (falha) {
     erro.value = falha.message
   } finally {
     enviando.value = false
   }
+}
+
+function solicitar() {
+  const dataset = versaoDataset.value
+  return registrar('/api/treinamentos', dataset, JSON.stringify({ versaoDataset: dataset }), 'Solicitação registrada')
+}
+
+function tentarNovamente(job) {
+  return registrar(`/api/treinamentos/${job.jobId}/retentativas`, job.jobId, undefined, 'Nova tentativa registrada')
 }
 
 onMounted(() => {
@@ -79,17 +95,29 @@ onUnmounted(() => clearInterval(intervalo))
           <h2>Minhas solicitações</h2>
           <button type="button" class="af-secondary" @click="carregar">Atualizar</button>
         </div>
+        <div class="af-form">
+          <label>Filtrar por estado
+            <select v-model="filtroEstado" name="estado-treino">
+              <option value="">Todos os estados</option>
+              <option v-for="(rotulo, valor) in estados" :key="valor" :value="valor">{{ rotulo }}</option>
+            </select>
+          </label>
+        </div>
         <p v-if="jobs.length === 0">Nenhuma solicitação registrada.</p>
+        <p v-else-if="jobsVisiveis.length === 0" role="status">Nenhuma solicitação com este estado.</p>
         <ul v-else class="af-lista" aria-live="polite">
-          <li v-for="job in jobs" :key="job.jobId">
+          <li v-for="job in jobsVisiveis" :key="job.jobId">
             <div class="af-inline af-spread">
               <strong>{{ job.versaoDataset }}</strong>
               <span class="af-status">{{ estados[job.status] }}</span>
             </div>
             <small>{{ dataCurta(job.criadoEm) }} · <code>{{ job.jobId }}</code></small>
+            <small v-if="job.jobOrigemId">Tentativa do treino <code>{{ job.jobOrigemId }}</code></small>
             <span v-if="job.versaoModelo">Modelo <code>{{ job.versaoModelo }}</code></span>
             <span v-if="job.acuracia != null">Acurácia no conjunto sintético: {{ (job.acuracia * 100).toFixed(1) }}%</span>
             <span v-if="job.codigoErro">Falha: {{ job.codigoErro }}</span>
+            <button v-if="job.status === 'FALHOU'" type="button" class="af-secondary"
+              :disabled="enviando" @click="tentarNovamente(job)">Tentar novamente</button>
           </li>
         </ul>
       </section>

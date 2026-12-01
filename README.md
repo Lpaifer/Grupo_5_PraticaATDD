@@ -50,14 +50,34 @@ O cadastro de colaboradores e cursos reaproveita a AC1. As conclusões, recompen
 | Beatriz Canaveze Fontolan Soares · 235099 | **AF-02 · Acompanhar evolução** | RF02 | O histórico individual mostra notas, datas, níveis e versões calculadas. [Tela](frontend/src/components/af/AfAvaliacoes.vue) |
 | Leonardo Godinho da Silva · 236764 | **AF-03 · Classificar no FastAPI** | RF02 | O endpoint interno recebe as três notas e devolve nível e versão do modelo ativo. [API Python](services/ml/af_ml/api.py) |
 | Leonardo Godinho da Silva · 236764 | **AF-04 · Integrar classificação e histórico** | RF02, RNF01 | Aprendizagem consulta o FastAPI e grava o resultado. Uma indisponibilidade mantém a avaliação para nova tentativa. [Adapter REST](src/main/java/org/example/grupo_5_praticaatdd/af/PrevisaoFastApi.java) |
-| Lucas Paifer · 236576 | **AF-05 · Solicitar treinamento** | RF05, RNF02 | A API registra job e outbox na mesma transação e retorna `202` com ID. [Persistência](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) |
-| Lucas Paifer · 236576 | **AF-06 · Acompanhar treinamento** | RF05 | O painel exibe estado, versão concluída ou código de falha. Eventos repetidos não revertem estados terminais. [Painel](frontend/src/components/af/AfTreinos.vue) |
+| Lucas Paifer · 236576 | **AF-05 · Solicitar treinamento** | RF05, RNF02 | O gestor pode iniciar uma nova tentativa a partir de um treino com falha. A API registra o novo job e a outbox na mesma transação, preserva o original e vincula as duas solicitações. [Persistência](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) |
+| Lucas Paifer · 236576 | **AF-06 · Acompanhar treinamento** | RF05 | O gestor filtra suas solicitações por estado. O painel mantém o filtro durante as atualizações e exibe a versão concluída ou o código de falha. [Painel](frontend/src/components/af/AfTreinos.vue) |
 | Matheus Arizono · 235912 | **AF-07 · Disponibilizar fontes** | RF03 | A IA indexa três guias fictícios e lista título e versão. Reiniciar a IA preserva as fontes disponíveis. [Corpus](services/ia/src/main/resources/db/migration/V1__corpus_e_orientacao.sql) |
 | Matheus Arizono · 235912 | **AF-08 · Recomendar com RAG** | RF03 | A resposta indica curso do catálogo com trecho da fonte. Uma pergunta fora do corpus recebe `SEM_EVIDENCIA`. [Busca vetorial](services/ia/src/main/java/br/af/ia/CorpusPgvector.java) |
 | Matheus Marcolino · 161109 | **AF-09 · Gerar orientação autorizada** | RF04, RNF03 | Com consentimento, o agente consulta as ferramentas de leitura e gera rascunho. [Integração Spring AI](services/ia/src/main/java/br/af/ia/OllamaAssistente.java) |
 | Matheus Marcolino · 161109 | **AF-10 · Decidir e acompanhar o plano** | RF04, RNF03 | O titular aprova ou rejeita a proposta e marca ações como concluídas em um plano ativo. [Tela](frontend/src/components/af/AfPlanos.vue) |
 | Rafael Amorim · 223380 | **AF-11 · Autenticar e controlar acesso** | RF01–RF05, RNF03 | Login e permissões por perfil e titularidade, verificados em cada API Java. [Identidade](src/main/java/org/example/grupo_5_praticaatdd/af/IdentidadeAf.java) · [Validação JWT](services/security/src/main/java/br/af/security/TokensAf.java) |
 | Rafael Amorim · 223380 | **AF-12 · Executar treino assíncrono** | RF05, RNF02 | O worker treina, avalia e publica uma versão válida. Em caso de falha, a versão anterior permanece ativa. [Worker](services/ml/af_ml/worker.py) · [Modelo](services/ml/af_ml/modelo.py) |
+
+### Evoluções de Lucas Paifer
+
+- **AF-05 · Nova tentativa.** Entre como gestor, abra **Treinamentos de ML** e escolha **Tentar novamente** em um registro com falha. A nova linha mostra o ID da tentativa que lhe deu origem. O registro anterior continua disponível como **Falhou**. A API usa o mesmo dataset e devolve o mesmo job se o cliente repetir o pedido com a mesma chave de idempotência. [API e validação](services/treinamento/src/main/java/br/af/treinamento/TreinamentosHttp.java)
+- **AF-06 · Filtro por estado.** Em **Minhas solicitações**, escolha **Pendente**, **Em execução**, **Concluído** ou **Falhou**. A lista acompanha o estado mais recente sem perder a seleção. Use **Todos os estados** para voltar à lista completa. [Cenário Cypress](frontend/cypress/af/fluxos.cy.js)
+
+Na validação em Docker, quatro pedidos simultâneos com a mesma chave geraram um único job e um único evento na outbox. O worker concluiu a nova tentativa e o registro anterior permaneceu com falha. A migração preservou um job gravado antes da nova coluna. Passaram os cinco testes de Treinamento e os cinco cenários Cypress da AF. [Migração V2](services/treinamento/src/main/resources/db/migration/V2__origem_da_retentativa.sql) · [Cenários Cypress](frontend/cypress/af/fluxos.cy.js)
+
+<details>
+<summary>Preparar um treino com falha para a demonstração local</summary>
+
+Depois que a aplicação subir, registre uma falha fictícia no banco de treinamento do ambiente de demonstração:
+
+```sh
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d af_treinamento -c "INSERT INTO af_jobs (id, gestor, chave, dataset, status, codigo_erro) VALUES (gen_random_uuid(), 'gestor', 'demo-retentativa-af-05', 'comunicacao-v2', 'FALHOU', 'TREINO_FALHOU') ON CONFLICT (gestor, chave) DO NOTHING;"
+```
+
+Filtre por **Falhou**, solicite a nova tentativa e selecione **Todos os estados** para acompanhar os dois registros. O worker processa a nova tentativa pelo fluxo normal.
+
+</details>
 
 ## Respostas ao estudo de caso
 
@@ -206,7 +226,7 @@ O fluxo de treinamento começa em `POST /api/treinamentos`. Job e outbox são gr
 | --- | --- |
 | Autenticação e catálogo | `POST /api/auth/login` emite JWT. `GET /api/cursos` consulta o catálogo. |
 | Avaliações | `POST /api/avaliacoes` salva notas inteiras de 0 a 10. `GET /api/avaliacoes` lista o histórico do titular. `POST /api/avaliacoes/{id}/classificacao` devolve nível e versão. |
-| Treinamento | `POST /api/treinamentos` aceita `versaoDataset` e `Idempotency-Key`. Repetir o pedido com a mesma chave retorna o mesmo job. `GET /api/treinamentos` lista os pedidos do gestor. |
+| Treinamento | `POST /api/treinamentos` aceita `versaoDataset` e `Idempotency-Key`. `POST /api/treinamentos/{id}/retentativas` usa o dataset do treino com falha e devolve `202` com um novo `jobId` e o `jobOrigemId`. Repetir a mesma solicitação com a mesma chave devolve o mesmo job. `GET /api/treinamentos` lista os pedidos do gestor. |
 | RAG | `GET /api/ia/fontes` lista guias indexados. `POST /api/ia/recomendacoes` apresenta cursos, fontes e trechos ou devolve `SEM_EVIDENCIA`. |
 | Orientação | `POST /api/ia/planos` exige consentimento para gerar rascunho. `POST /api/ia/planos/{id}/decisao` aprova ou rejeita. `PATCH /api/ia/planos/{id}/acoes/{acaoId}` registra progresso. |
 

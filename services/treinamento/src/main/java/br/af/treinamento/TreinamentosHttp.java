@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/treinamentos")
@@ -32,7 +31,16 @@ class TreinamentosHttp {
     @PostMapping
     ResponseEntity<Treinamentos.Job> solicitar(@AuthenticationPrincipal Jwt token,
             @RequestHeader("Idempotency-Key") String chave, @Valid @RequestBody Entrada entrada) {
-        var job = treinamentos.solicitar(token.getSubject(), chave, entrada.versaoDataset());
+        return aceitar(treinamentos.solicitar(token.getSubject(), chave, entrada.versaoDataset()));
+    }
+
+    @PostMapping("/{id}/retentativas")
+    ResponseEntity<Treinamentos.Job> tentarNovamente(@AuthenticationPrincipal Jwt token, @PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") String chave) {
+        return aceitar(treinamentos.tentarNovamente(token.getSubject(), id, chave));
+    }
+
+    private static ResponseEntity<Treinamentos.Job> aceitar(Treinamentos.Job job) {
         return ResponseEntity.accepted().location(URI.create("/api/treinamentos/" + job.jobId())).body(job);
     }
 
@@ -44,7 +52,7 @@ class TreinamentosHttp {
     @GetMapping("/{id}")
     Treinamentos.Job buscar(@AuthenticationPrincipal Jwt token, @PathVariable UUID id) {
         return treinamentos.buscar(token.getSubject(), id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação não encontrada"));
+                .orElseThrow(Treinamentos.NaoEncontrado::new);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -54,6 +62,16 @@ class TreinamentosHttp {
 
     @ExceptionHandler(Treinamentos.ChaveEmUso.class)
     ProblemDetail chaveEmUso() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Chave utilizada com um dataset diferente");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Chave utilizada em outra solicitação");
+    }
+
+    @ExceptionHandler(Treinamentos.NaoEncontrado.class)
+    ProblemDetail naoEncontrado() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Solicitação não encontrada");
+    }
+
+    @ExceptionHandler(Treinamentos.RetentativaInvalida.class)
+    ProblemDetail retentativaInvalida() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "A nova tentativa exige um treino com falha");
     }
 }

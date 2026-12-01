@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -20,17 +21,17 @@ class JobsJdbc implements Treinamentos.Jobs {
 
     @Override
     @Transactional
-    public Treinamentos.Job registrar(String gestor, String chave, String dataset) {
+    public Treinamentos.Job registrar(String gestor, String chave, String dataset, UUID jobOrigemId) {
         var novo = banco.sql("""
-                insert into af_jobs(id, gestor, chave, dataset, status)
-                values (?, ?, ?, ?, 'PENDENTE')
+                insert into af_jobs(id, gestor, chave, dataset, job_origem_id, status)
+                values (?, ?, ?, ?, ?, 'PENDENTE')
                 on conflict (gestor, chave) do nothing returning *
-                """).param(UUID.randomUUID()).param(gestor).param(chave).param(dataset)
+                """).param(UUID.randomUUID()).param(gestor).param(chave).param(dataset).param(jobOrigemId)
                 .query(JobsJdbc::mapear).optional();
         if (novo.isEmpty()) {
             var existente = banco.sql("select * from af_jobs where gestor = ? and chave = ?")
                     .param(gestor).param(chave).query(JobsJdbc::mapear).single();
-            if (!existente.versaoDataset().equals(dataset)) {
+            if (!existente.versaoDataset().equals(dataset) || !Objects.equals(existente.jobOrigemId(), jobOrigemId)) {
                 throw new Treinamentos.ChaveEmUso();
             }
             return existente;
@@ -83,7 +84,7 @@ class JobsJdbc implements Treinamentos.Jobs {
         return new Treinamentos.Job(rs.getObject("id", UUID.class), rs.getString("dataset"),
                 Treinamentos.Status.valueOf(rs.getString("status")), rs.getString("modelo"),
                 rs.getObject("acuracia", Double.class), rs.getString("codigo_erro"),
-                instante(rs, "criado_em"), instante(rs, "atualizado_em"));
+                instante(rs, "criado_em"), instante(rs, "atualizado_em"), rs.getObject("job_origem_id", UUID.class));
     }
 
     private static Instant instante(ResultSet rs, String coluna) throws SQLException {
