@@ -1,71 +1,92 @@
-# Grupo 5 - Prática ATDD
+# AF grupo 5 prática ATDD
 
-## Educação Continuada Gamificada
+**DevOps e QA · Avaliação Final · Grupo 5**
 
-Projeto desenvolvido para a disciplina de DevOps & QA utilizando os conceitos de Acceptance Test Driven Development (ATDD), combinando BDD e TDD.
+Plataforma de educação corporativa que avalia competências, recomenda cursos com base em documentos institucionais e permite que o colaborador aprove e acompanhe um plano de orientação. O gestor também pode solicitar e acompanhar o treinamento do modelo de classificação.
 
-O estudo de caso é uma plataforma de educação continuada gamificada. Alunos dos planos Básico ou Premium concluem cursos, recebem três cursos adicionais a cada conclusão aprovada (curso concluído e nota final de pelo menos 7,0) e podem consultar o histórico de tentativas e liberações acumuladas.
+| Material de entrega | Referência |
+| --- | --- |
+| Estudo de caso | [AF_Facens_v3.pdf no Canvas](https://facens.instructure.com/courses/18468/files/6168422?wrap=1) |
+| Código da AF | [Branch af/implementacao](https://github.com/Lpaifer/Grupo_5_PraticaATDD/tree/af/implementacao) · [commit de integração 32a2f3e](https://github.com/Lpaifer/Grupo_5_PraticaATDD/commit/32a2f3e00ce0a013376adcd1ed39148685e75e86) |
+| Vídeo da equipe | Gravação prevista para **01/12/2026 às 20h30**, no horário de Brasília. O link será inserido após a publicação como **não listado** no YouTube. |
 
-## Avaliação Final (AF) — implementação e entrega
+[Execução](#executar-a-af) · [Equipe e requisitos](#equipe-e-requisitos) · [Organização do código](#a-organização-arquitetural-no-código) · [C4](#b-arquitetura-c4) · [Comunicação](#c-comunicação-arquitetural) · [ASRs](#d-requisitos-arquiteturalmente-significativos) · [ADR](#e-adr-af-001) · [Evidências](#evidências-da-validação)
 
-O projeto **AF grupo 5 prática ATDD** estende o fluxo atual de cursos com avaliação de competências, recomendações baseadas em documentos e acompanhamento da orientação e do treinamento de modelos. A base da AC1/AC2 já tem cadastros, conclusões, recompensas, Ranking, Vue, PostgreSQL e esteira de testes.
+## Executar a AF
 
-**Arquitetura adotada:** Alternativa B com Aprendizagem, IA, Treinamento e ML. A divisão por integrante serve para a revisão e para o vídeo. O histórico de commits e PRs deve registrar a contribuição real de cada pessoa.
-
-**Tech lead da AF: Lucas Paifer (RA 236576).** Responsável pela revisão técnica dos PRs e pela aprovação do merge na branch de entrega.
-
-O estudo de caso da AF define cinco RFs e cinco RNFs, pede comparação arquitetural, C4 de contêineres, justificativa de REST/RabbitMQ, três ASRs e um ADR. O enunciado da entrega também exige código em Spring Boot, Spring AI e FastAPI, dois requisitos novos por integrante, frontend, gateway, execução por um único comando e vídeo em equipe. [Estudo de caso AF_Facens_v3.pdf no Canvas](https://facens.instructure.com/courses/18468/files/6168422?wrap=1).
-
-### Executar a AF
-
-Na raiz do projeto, com o Docker Desktop aberto:
+Na raiz do repositório, com o Docker Desktop aberto, execute:
 
 ```sh
 docker compose up --build
 ```
 
-Acesse [o frontend em localhost:5173](http://localhost:5173). Entre como `ana` ou `bruno` para avaliar competências, consultar recomendações e aprovar planos. Entre como `gestor` para solicitar treinamento e usar os cadastros e o Ranking da AC2. A senha padrão das três contas fictícias é `AfGrupo5Demo!`.
+Abra [localhost:5173](http://localhost:5173). A senha padrão das três contas de demonstração é `AfGrupo5Demo!`.
 
-O Compose prepara os bancos, migrações, contas, chaves locais e modelos. No primeiro acesso, a área de Recomendações pode aguardar as três fontes serem indexadas. O serviço `modelos` termina com código 0 após instalar `qwen3:1.7b` e `nomic-embed-text` no volume do Ollama. O primeiro build requer internet e cerca de 1,7 GB para esses dois modelos, além das imagens e caches. A execução usa CPU e o único acesso HTTP publicado é o gateway. [Compose da AF](compose.yaml)
-
-### 1. Divisão de trabalho — 12 requisitos novos, dois por integrante
-
-Os IDs `AF-01` a `AF-12` identificam incrementos internos do grupo. `RF01` a `RF05` nesta seção seguem o PDF da AF. Cadastro e consulta básicos de colaboradores e cursos (`RF01`) reaproveitam Aluno e Curso da AC1. A avaliação por competência, o acesso individual e a evolução são incrementos sobre essa base. O Ranking e a recompensa seguem como regressão da AC2.
-
-| Integrante | Requisito novo 1 e aceite | Requisito novo 2 e aceite |
+| Conta fictícia | Perfil | O que demonstrar |
 | --- | --- | --- |
-| Beatriz Canaveze Fontolan Soares · 235099 | **AF-01 · Registrar avaliação** (`RF01`, entrada de `RF02`). Colaborador autenticado seleciona uma competência, preenche o formulário e salva as notas validadas. Entrada inválida é rejeitada sem gravar avaliação. | **AF-02 · Acompanhar evolução individual** (cenário, `RF02`). Exibir histórico de avaliações com datas, notas, níveis e versões já calculados. Duas avaliações da mesma competência aparecem em ordem, com estado para histórico vazio. |
-| Leonardo Godinho da Silva · 236764 | **AF-03 · Inferir nível no FastAPI** (`RF02`). Servir classificador treinado com dados sintéticos versionados. `POST /predict` valida as features e retorna nível e versão do modelo ativo. Fixtures verificam previsões conhecidas. | **AF-04 · Consultar classificação pela aplicação** (`RF02`, `RNF01`). Painel Vue chama Aprendizagem, que verifica titularidade da avaliação, consulta FastAPI por REST e grava o resultado no histórico. Indisponibilidade exibe mensagem e preserva a avaliação para nova tentativa. |
-| Lucas Paifer · 236576 | **AF-05 · Solicitar treinamento** (`RF05`, `RNF02`). Gestor seleciona uma versão de dataset de demonstração. O serviço de Treinamento registra a solicitação e responde `202` com ID, inclusive com o ML parado. O envio ao RabbitMQ parte da outbox. | **AF-06 · Acompanhar o treinamento** (`RF05`). Tela lista as solicitações do gestor e acompanha `PENDENTE`, `EM_EXECUCAO`, `CONCLUIDO` e `FALHOU`. Eventos repetidos ou atrasados não revertem estados. A conclusão mostra a versão treinada e a falha mostra um motivo resumido. |
-| Matheus Arizono · 235912 | **AF-07 · Disponibilizar fontes institucionais** (`RF03`). Indexar automaticamente documentos de demonstração versionados e exibir as fontes disponíveis com título e versão. Reiniciar a indexação com o mesmo corpus mantém a quantidade de trechos. | **AF-08 · Recomendar cursos com RAG** (`RF03`). Spring AI recupera trechos pertinentes e explica a indicação de cursos existentes, com fontes visíveis na tela. Sem evidência suficiente, a tela informa essa condição. |
-| Matheus Marcolino · 161109 | **AF-09 · Propor um plano de orientação** (`RF04`, `RNF03`). Com autorização explícita para consultar seus dados, o agente usa ferramentas de leitura permitidas e propõe ações. A tela mostra o rascunho para revisão. | **AF-10 · Aprovar e acompanhar um plano** (`RF04`, `RNF03`). O titular confirma ou rejeita a proposta na tela. Só a confirmação ativa o plano, e ações concluídas atualizam o progresso. Confirmações repetidas não duplicam o plano. |
-| Rafael Amorim · 223380 | **AF-11 · Autenticar e controlar acesso** (`RNF03`, suporte a `RF01`–`RF05`). Tela de login, perfis de colaborador e gestor e vínculo de usuário a colaborador em Aprendizagem. Cada API Java valida a identidade e aplica as permissões da sua capacidade. Testar acesso de dois usuários distintos e rejeição de treinamento por colaborador. | **AF-12 · Executar treinamento assíncrono** (`RF05`, `RNF02`). Worker Python consome o job, treina e avalia com dataset conhecido, publica eventos e disponibiliza uma versão válida para o FastAPI. Uma falha de treino preserva o modelo anterior. |
+| `ana` | Colaboradora | Registrar avaliações, classificar, consultar recomendações e aprovar um plano. |
+| `bruno` | Colaborador | Conferir o próprio histórico e o isolamento de dados entre contas. |
+| `gestor` | Gestor | Administrar cadastros, consultar o Ranking e acompanhar treinamento de ML. |
 
-| Requisitos | O que mostrar na gravação | Código para abrir |
-| --- | --- | --- |
-| AF-01 e AF-02 | Salvar duas avaliações com notas diferentes e mostrar a evolução no histórico da própria conta. | [Tela de avaliação](frontend/src/components/af/AfAvaliacoes.vue), [casos de uso](src/main/java/org/example/grupo_5_praticaatdd/af/Competencias.java) e [adapter JDBC](src/main/java/org/example/grupo_5_praticaatdd/af/AvaliacoesJdbc.java) |
-| AF-03 e AF-04 | Classificar a avaliação pela tela e identificar a versão do modelo. Mostrar que a regra de aprovação de cursos da AC2 é separada dessa classificação. | [FastAPI](services/ml/af_ml/api.py), [classificador](services/ml/af_ml/modelo.py) e [adapter REST Java](src/main/java/org/example/grupo_5_praticaatdd/af/PrevisaoFastApi.java) |
-| AF-05 e AF-06 | Como gestor, solicitar e acompanhar o mesmo ID de job até a conclusão. Mostrar a gravação do pedido e da outbox na mesma transação. | [Painel](frontend/src/components/af/AfTreinos.vue), [persistência de jobs](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) e [RabbitMQ](services/treinamento/src/main/java/br/af/treinamento/JobsRabbit.java) |
-| AF-07 e AF-08 | Mostrar as fontes e consultar “Quero escrever mensagens claras no trabalho”. Conferir o curso Comunicação Clara e o trecho do Guia de comunicação. | [Corpus institucional](services/ia/src/main/resources/db/migration/V1__corpus_e_orientacao.sql), [recuperação vetorial](services/ia/src/main/java/br/af/ia/CorpusPgvector.java) e [Recomendações](frontend/src/components/af/AfRecomendacoes.vue) |
-| AF-09 e AF-10 | Autorizar a leitura, gerar rascunho, aprovar e marcar uma ação concluída. Mostrar que um rascunho rejeitado não fica ativo. | [Ferramentas e geração Spring AI](services/ia/src/main/java/br/af/ia/OllamaAssistente.java), [regra de orientação](services/ia/src/main/java/br/af/ia/Orientacao.java) e [tela de planos](frontend/src/components/af/AfPlanos.vue) |
-| AF-11 e AF-12 | Comparar as áreas do gestor e do colaborador. Mostrar o worker treinando em segundo plano e o FastAPI adotando a versão validada. | [Login](src/main/java/org/example/grupo_5_praticaatdd/af/IdentidadeAf.java), [validação dos tokens](services/security/src/main/java/br/af/security/TokensAf.java) e [worker](services/ml/af_ml/worker.py) |
+O Compose cria os bancos, aplica as migrações, gera as chaves locais e prepara as contas e os modelos. O primeiro build precisa de internet. Os modelos `qwen3:1.7b` e `nomic-embed-text` ocupam cerca de 1,7 GB além das imagens e caches. Aguarde os três guias aparecerem em **Recomendações** antes da demonstração de IA. [Configuração Docker](compose.yaml)
 
-### 2. Decisão arquitetural
+## Equipe e requisitos
 
-**ADR-AF-001 — Alternativa B, arquitetura de microsserviços.** A alternativa A concentraria as funções Java em um deploy, simplificando transações e operação. Para a AF, adotar a alternativa B para que Aprendizagem, IA e Treinamento possam evoluir e ser implantados separadamente. ML também tem ciclo próprio, com processos distintos para previsão e treino. Uma mudança na recomendação pode ser entregue só no serviço de IA. Um treino pode seguir em segundo plano enquanto o usuário consulta suas avaliações. Cada API tem imagem, configuração, health check e testes próprios no mesmo repositório.
+**Tech lead da AF — Lucas Paifer (RA 236576).** Coordena a revisão técnica e a aprovação da integração na branch de entrega.
 
-| Capacidade | Responsabilidade e dados sob sua gestão |
+O cadastro de colaboradores e cursos reaproveita a AC1. As conclusões, recompensas e o Ranking da AC2 permanecem no serviço de Aprendizagem. Os IDs `AF-01` a `AF-12` identificam as novas entregas do grupo. A coluna **Integrante** indica a divisão da apresentação e da revisão. A autoria técnica será comprovada pelos commits e PRs correspondentes.
+
+| RF do PDF | Atendimento no projeto |
 | --- | --- |
-| **Aprendizagem · Spring Boot** | Evoluir a aplicação atual. Gerencia identidade da demo, colaboradores, cursos, conclusões, Ranking, avaliações e histórico. Persiste o resultado da inferência associado à avaliação. |
-| **IA · Spring Boot + Spring AI** | Gerencia documentos, vetores, recomendações, propostas e planos de orientação. Consulta o catálogo e o histórico autorizado por REST em Aprendizagem. |
-| **Treinamento · Spring Boot + Spring AMQP** | Gerencia solicitações, estado dos jobs e outbox. Publica pedidos e consome os resultados do treinamento via RabbitMQ. |
-| **ML · FastAPI + worker Python** | FastAPI atende previsões. O worker roda treino e avaliação e publica artefatos versionados. Os dois processos compartilham somente o armazenamento de artefatos gerenciado pela capacidade de ML, com leitura no FastAPI e escrita no worker. |
+| RF01 · Cadastrar e consultar colaboradores e cursos | Cadastros reaproveitados da AC1, com controle de acesso na AF. |
+| RF02 · Classificar competências com ML | Avaliação de Comunicação, classificação por FastAPI e histórico individual. |
+| RF03 · Recomendar cursos com RAG | Documentos institucionais de demonstração indexados, recomendações ligadas ao catálogo e citação de fontes. |
+| RF04 · Orientar e acompanhar com autorização | Agente consulta ferramentas autorizadas e propõe um rascunho que o titular pode aprovar, rejeitar e acompanhar. |
+| RF05 · Acompanhar solicitações de treinamento | Gestor registra pedidos e acompanha o estado, a versão do modelo e o resultado do treinamento. |
 
-No Docker de laboratório, uma instância PostgreSQL hospeda três bancos lógicos, cada um com usuário, permissões e migrações do serviço proprietário. O pgvector fica no banco da IA. Consultas entre serviços passam por APIs e eventos. O custo da separação inclui mais processos, falhas de rede, contratos e consistência eventual. Compartilhar a instância PostgreSQL reduz o custo da demo e mantém um ponto comum de falha na infraestrutura.
+| Integrante | Requisito | Vínculo com o PDF | Entrega demonstrável e código |
+| --- | --- | --- | --- |
+| Beatriz Canaveze Fontolan Soares · 235099 | **AF-01 · Registrar avaliação** | Entrada de RF02 | O colaborador salva as notas de teoria, prática e aplicação. Nota inválida é rejeitada. [Caso de uso](src/main/java/org/example/grupo_5_praticaatdd/af/Competencias.java) |
+| Beatriz Canaveze Fontolan Soares · 235099 | **AF-02 · Acompanhar evolução** | RF02 | O histórico individual mostra notas, datas, níveis e versões calculadas. [Tela](frontend/src/components/af/AfAvaliacoes.vue) |
+| Leonardo Godinho da Silva · 236764 | **AF-03 · Classificar no FastAPI** | RF02 | O endpoint interno recebe as três notas e devolve nível e versão do modelo ativo. [API Python](services/ml/af_ml/api.py) |
+| Leonardo Godinho da Silva · 236764 | **AF-04 · Integrar classificação e histórico** | RF02, RNF01 | Aprendizagem consulta o FastAPI e grava o resultado. Uma indisponibilidade mantém a avaliação para nova tentativa. [Adapter REST](src/main/java/org/example/grupo_5_praticaatdd/af/PrevisaoFastApi.java) |
+| Lucas Paifer · 236576 | **AF-05 · Solicitar treinamento** | RF05, RNF02 | A API registra job e outbox na mesma transação e retorna `202` com ID. [Persistência](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) |
+| Lucas Paifer · 236576 | **AF-06 · Acompanhar treinamento** | RF05 | O painel exibe estado, versão concluída ou código de falha. Eventos repetidos não revertem estados terminais. [Painel](frontend/src/components/af/AfTreinos.vue) |
+| Matheus Arizono · 235912 | **AF-07 · Disponibilizar fontes** | RF03 | A IA indexa três guias fictícios e lista título e versão. Reiniciar a IA preserva as fontes disponíveis. [Corpus](services/ia/src/main/resources/db/migration/V1__corpus_e_orientacao.sql) |
+| Matheus Arizono · 235912 | **AF-08 · Recomendar com RAG** | RF03 | A resposta indica curso do catálogo com trecho da fonte. Uma pergunta fora do corpus recebe `SEM_EVIDENCIA`. [Busca vetorial](services/ia/src/main/java/br/af/ia/CorpusPgvector.java) |
+| Matheus Marcolino · 161109 | **AF-09 · Gerar orientação autorizada** | RF04, RNF03 | Com consentimento, o agente consulta as ferramentas de leitura e gera rascunho. [Integração Spring AI](services/ia/src/main/java/br/af/ia/OllamaAssistente.java) |
+| Matheus Marcolino · 161109 | **AF-10 · Decidir e acompanhar o plano** | RF04, RNF03 | O titular aprova ou rejeita a proposta e marca ações como concluídas em um plano ativo. [Tela](frontend/src/components/af/AfPlanos.vue) |
+| Rafael Amorim · 223380 | **AF-11 · Autenticar e controlar acesso** | RF01–RF05, RNF03 | Login e permissões por perfil e titularidade, verificados em cada API Java. [Identidade](src/main/java/org/example/grupo_5_praticaatdd/af/IdentidadeAf.java) · [Validação JWT](services/security/src/main/java/br/af/security/TokensAf.java) |
+| Rafael Amorim · 223380 | **AF-12 · Executar treino assíncrono** | RF05, RNF02 | O worker treina, avalia e publica uma versão válida. Em caso de falha, a versão anterior permanece ativa. [Worker](services/ml/af_ml/worker.py) · [Modelo](services/ml/af_ml/modelo.py) |
 
-Aplicar arquitetura hexagonal por serviço. Controllers e consumidores entram pelos casos de uso. Portas conectam os casos de uso a JPA, REST, RabbitMQ e Spring AI. Em IA, ferramentas de leitura passam por casos de uso que verificam autorização e titularidade. Usar o recorte de Ranking da B1 como exemplo de direção das dependências.
+## Respostas ao estudo de caso
 
-**C4 nível 1 · Contexto.** O colaborador registra e acompanha avaliações, consulta sugestões e aprova orientação. O gestor administra cadastros e acompanha os trabalhos de treinamento. Ambos usam o navegador e os componentes de IA ficam no ambiente Docker do projeto.
+### a) Organização arquitetural no código
+
+**Escolha adotada · Alternativa B, microsserviços.** Aprendizagem, IA, Treinamento e ML têm limites de responsabilidade e implantação próprios. A prova de isolamento mostrou que é possível parar a IA e continuar cadastrando e consultando cursos.
+
+| Critério do PDF | Alternativa A · Monólito modular híbrido | Alternativa B · Microsserviços adotados |
+| --- | --- | --- |
+| Modularidade | Módulos de negócio compartilham o deploy principal e integram serviços especializados quando necessário. | Cada capacidade tem código, contratos e configuração de execução próprios. |
+| Acoplamento | Chamadas e transações locais simplificam fluxos que cruzam módulos. | APIs e eventos explicitam as dependências. Os serviços possuem seus dados e a fila desacopla o aceite do treino. |
+| Escalabilidade | O núcleo é escalado como uma unidade e os serviços especializados podem ter escala própria. | Inferência, treino e geração têm processos distintos e podem receber recursos diferentes. A validação mediu a inferência neste ambiente. |
+| Manutenção | Menos unidades para operar, com releases conjuntas no núcleo. | IA e Treinamento podem mudar sem reconstruir Aprendizagem. Os contratos e testes integrados preservam a compatibilidade. |
+| Complexidade operacional | Menos serviços e falhas de rede para diagnosticar. | Mais processos, migrações e comunicação distribuída. O Compose e uma instância PostgreSQL com bancos lógicos reduzem o custo do laboratório. |
+
+| Capacidade | Implementação e dados sob sua gestão |
+| --- | --- |
+| **Aprendizagem** · Spring Boot | Identidade da demo, colaboradores, cursos, avaliações, conclusões e Ranking. Persiste a classificação e seu histórico no banco `af_aprendizagem`. [Pacote AF](src/main/java/org/example/grupo_5_praticaatdd/af) |
+| **IA** · Spring Boot e Spring AI | Indexa guias, recomenda cursos e coordena os planos. Guarda vetores e planos em `af_ia` com pgvector. Consulta dados de Aprendizagem por REST. [Serviço de IA](services/ia) |
+| **Treinamento** · Spring Boot e Spring AMQP | Registra job, estado e outbox em `af_treinamento`. Publica solicitações e consome os resultados via RabbitMQ. [Serviço de Treinamento](services/treinamento) |
+| **ML** · FastAPI, Python e scikit-learn | FastAPI entrega a inferência. O worker treina e escreve artefatos versionados. FastAPI lê o modelo ativo no volume de ML. [Código Python](services/ml) |
+
+Nos serviços Java, **controllers HTTP e consumidores de eventos** são adaptadores de entrada. Os casos de uso dependem de portas. JDBC, REST, RabbitMQ e Spring AI implementam as integrações externas. Na classificação, `Competencias` consulta a porta `Avaliacoes`, invoca a porta `Modelo` e registra o resultado. `AvaliacoesJdbc` e `PrevisaoFastApi` concentram os detalhes de PostgreSQL e HTTP. [Regra e portas](src/main/java/org/example/grupo_5_praticaatdd/af/Competencias.java) · [Teste com Mockito](src/test/java/org/example/grupo_5_praticaatdd/af/CompetenciasTest.java)
+
+### b) Arquitetura C4
+
+#### Nível 1 · Contexto
+
+Colaboradores e gestores acessam a AF pelo navegador. Cada perfil enxerga suas operações de negócio.
 
 ```mermaid
 flowchart LR
@@ -76,7 +97,9 @@ flowchart LR
     gestor -->|"Administra cadastros e solicita treinamento de ML"| af
 ```
 
-**C4 nível 2 · Contêineres.** Aprendizagem, IA, Treinamento, FastAPI e worker são processos com deploy separado. FastAPI e worker são compilados pelo mesmo Dockerfile, com comandos e permissões diferentes no volume de modelos.
+#### Nível 2 · Contêineres
+
+O limite do diagrama representa o ambiente Docker da AF. O Nginx entrega o Vue e roteia as três APIs Java. FastAPI e worker rodam como processos separados. Cada serviço Java acessa seu banco lógico com usuário próprio. Os três bancos rodam na mesma instância PostgreSQL. Ollama executa embeddings e geração para o serviço de IA. [Gateway](infra/af/gateway.conf) · [Compose](compose.yaml)
 
 ```mermaid
 flowchart LR
@@ -115,7 +138,9 @@ flowchart LR
     pessoa -->|"HTTP pelo navegador"| web
 ```
 
-**C4 nível 3 · Componentes e direção das dependências.** As setas contínuas representam dependência ou chamada. As tracejadas indicam um adapter que implementa uma porta.
+#### Nível 3 · Componentes
+
+As setas contínuas indicam dependências ou chamadas. As tracejadas indicam os adaptadores que implementam as portas dos casos de uso.
 
 ```mermaid
 flowchart LR
@@ -144,7 +169,9 @@ flowchart LR
     end
 ```
 
-**C4 nível 4 · Código do caso de uso de classificação.** O controller passa o titular do token e o ID da avaliação. O caso de uso consulta a avaliação pelo titular, envia as notas ao modelo e grava o nível e a versão no histórico. Um `404` por titularidade acontece antes da chamada de ML. [Competencias](src/main/java/org/example/grupo_5_praticaatdd/af/Competencias.java)
+#### Nível 4 · Código da classificação
+
+O controller lê o titular do token. O caso de uso busca a avaliação desse titular antes de invocar ML e grava o nível e a versão no histórico.
 
 ```mermaid
 classDiagram
@@ -161,124 +188,93 @@ classDiagram
     }
 ```
 
-| Comunicação | Decisão e comportamento em falha |
+### c) Comunicação arquitetural
+
+| Fluxo | Decisão e tratamento de falha |
 | --- | --- |
-| Navegador → gateway → APIs Java por REST | Nginx serve o Vue e roteia `/api/ia` para IA e `/api/treinamentos` para Treinamento. Aprendizagem recebe login, avaliações e rotas da AC2. O gateway propaga o ID da requisição e concentra a entrada HTTP no host. |
-| Aprendizagem → FastAPI por REST | Classificação requer resultado para mostrar ao usuário. Usar timeout com margem para o orçamento de 2 s. Se o modelo estiver indisponível, responder `503` e oferecer nova tentativa na tela. O cadastro e as consultas continuam. |
-| IA → Aprendizagem por REST | Receber somente os dados necessários para a orientação ou recomendação, com a autorização do usuário e prazo de resposta definido. Aprendizagem valida a titularidade do histórico solicitado. |
-| IA → Ollama por HTTP via Spring AI | RAG e agente consultam embeddings e geração com orçamento próprio de tempo. Retornar sinal claro de indisponibilidade ou falta de fonte e preservar avaliações e planos já salvos. |
-| Treinamento ↔ worker por RabbitMQ | Treinamento tem duração variável e pode esperar. A API grava job e outbox na mesma transação, retorna `202` e publica `training.requested.v1`. O worker emite `training.started.v1`, `training.completed.v1` ou `training.failed.v1`. A tela lê o estado da API de Treinamento por REST. |
+| **Navegador → Nginx → APIs Java · REST** | Login, avaliação, recomendações, decisão sobre planos e consulta de jobs dão retorno à tela. O gateway encaminha `/api/ia` para IA, `/api/treinamentos` para Treinamento e as rotas de autenticação e aprendizagem para Aprendizagem. |
+| **Aprendizagem → FastAPI · REST** | A tela precisa do nível ao pedir a classificação. O cliente tem limites para conexão e leitura. Se ML estiver indisponível, a classificação responde `503` e o registro anterior é preservado. |
+| **IA → Aprendizagem e Ollama · HTTP síncrono** | A recomendação precisa do catálogo atual e do contexto recuperado. O agente consulta o histórico com a identidade do titular autorizado. A geração tem orçamento de tempo próprio e uma falha deixa as avaliações e planos já salvos disponíveis. |
+| **Treinamento ↔ worker Python · RabbitMQ** | O processamento pode demorar ou esperar o worker voltar. A API confirma o registro local com `202`, e o worker executa fora do ciclo HTTP. O frontend consulta o estado atual do job pela API. |
 
-Para a demo, Aprendizagem emite tokens de curta duração assinados. As APIs Java verificam assinatura com a chave pública, emissor, público e validade do token. Cada operação aplica perfil e titularidade. Quando uma ferramenta do agente consulta Aprendizagem, usa a identidade da requisição autorizada pelo usuário. Gerar as chaves de laboratório automaticamente no Compose e restringir a chave privada a Aprendizagem.
+O fluxo de treinamento começa em `POST /api/treinamentos`. Job e outbox são gravados juntos. A API responde `202` com o ID. Um publicador lê a outbox e envia `training.requested.v1` para uma fila durável quando o broker está disponível. O worker publica `training.started.v1` e um resultado `training.completed.v1` ou `training.failed.v1`. Confirmações de publicação, reentrega e atualização de estado idempotente permitem recuperar a operação pelo mesmo ID. O painel consulta `GET /api/treinamentos/{id}`. [Outbox](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) · [Mensageria](services/treinamento/src/main/java/br/af/treinamento/JobsRabbit.java)
 
-**Três ASRs e provas planejadas.** Deploy isolado e regressão com IA desligada cobrem `RNF04`. Reusar o código de Aprendizagem, o gateway existente e uma instância PostgreSQL reduz o custo operacional de `RNF05`.
+<details>
+<summary>Rotas para revisar e demonstrar</summary>
 
-| ASR escolhido | Consequência arquitetural | Evidência para a AF |
+| Fluxo | Rotas e resultado |
+| --- | --- |
+| Autenticação e catálogo | `POST /api/auth/login` emite JWT. `GET /api/cursos` consulta o catálogo. |
+| Avaliações | `POST /api/avaliacoes` salva notas inteiras de 0 a 10. `GET /api/avaliacoes` lista o histórico do titular. `POST /api/avaliacoes/{id}/classificacao` devolve nível e versão. |
+| Treinamento | `POST /api/treinamentos` aceita `versaoDataset` e `Idempotency-Key`. Repetir o pedido com a mesma chave retorna o mesmo job. `GET /api/treinamentos` lista os pedidos do gestor. |
+| RAG | `GET /api/ia/fontes` lista guias indexados. `POST /api/ia/recomendacoes` apresenta cursos, fontes e trechos ou devolve `SEM_EVIDENCIA`. |
+| Orientação | `POST /api/ia/planos` exige consentimento para gerar rascunho. `POST /api/ia/planos/{id}/decisao` aprova ou rejeita. `PATCH /api/ia/planos/{id}/acoes/{acaoId}` registra progresso. |
+
+</details>
+
+### d) Requisitos arquiteturalmente significativos
+
+| ASR selecionado | Decisão influenciada | Evidência observada |
 | --- | --- | --- |
-| **RNF01 · 95% das consultas de classificação em até 2 s com 300 usuários simultâneos** | Modelo carregado no FastAPI, inferência separada do treino e limite de tempo no REST de Aprendizagem. | Ensaio pelo gateway com 300 usuários virtuais autenticados em fase sustentada. Registrar hardware, configuração, duração, p95, falhas e percentual do total de consultas que retornaram sucesso dentro de 2 s. O alvo é ≥ 95% nesse percentual. |
-| **RNF02 · Aceitar treinamento com ML indisponível** | Desacoplar aceite e processamento por outbox e fila durável, com correlação pelo ID do job. | Parar FastAPI e worker, solicitar treino, observar `202` e `PENDENTE`, religar e conferir avanço e conclusão com o mesmo ID. Verificar recuperação após reentrega. |
-| **RNF03 · Proteger dados e limitar ferramentas do agente** | Identidade e titularidade no servidor, dados mínimos em mensagens/prompts e confirmação explícita antes da ativação de plano. | Testar duas contas, acesso cruzado bloqueado, proposta rejeitada sem alteração e aprovação válida com registro de autoria. Conferir que as ferramentas do modelo só permitem as consultas autorizadas. |
+| **RNF01 · 95% das classificações em até 2 s com 300 usuários simultâneos** | O FastAPI mantém o classificador carregado e roda separado do worker. A chamada REST de classificação tem limites de tempo. | 300 usuários virtuais, 9.131 consultas, zero falhas, **p95 de 1.152,13 ms** e **100%** de sucesso em até 2 s. [Relatório de carga](docs/evidencias/af-carga-2026-12-01.json) |
+| **RNF02 · Aceitar treinamento com ML indisponível** | Treinamento grava o pedido antes do processamento e publica por outbox. A fila e o ID do job permitem retomar a operação. | A resposta foi `202` com ML e RabbitMQ parados. O mesmo job concluiu após a retomada e permaneceu concluído após repetição dos eventos. |
+| **RNF03 · Proteger dados e limitar ferramentas da IA** | Os serviços verificam JWT, perfil e titularidade. O agente tem duas ferramentas de leitura e só acessa o histórico com consentimento. A ativação é uma ação explícita do titular. | Duas contas demonstraram o isolamento. O teste verificou recusa sem consentimento, rejeição de acesso cruzado e aprovação, rejeição e progresso do plano pelo titular. |
 
-### 3. Contratos para começar
+Os demais RNFs também orientaram o projeto. O teste do **RNF04** manteve cadastro e consulta de cursos ativos com IA parada. Para o **RNF05**, a demo usa uma instância PostgreSQL, um worker e um único projeto Compose, com bancos e permissões separados por serviço.
 
-As rotas abaixo são o contrato inicial da AF. O primeiro PR registra exemplos de requisição e resposta para que Vue, Java e Python avancem em paralelo. Os endereços públicos usam o gateway e as rotas atuais de alunos, cursos, conclusões e Ranking mantêm seus formatos. Na AF, operações administrativas exigem perfil de gestor e dados pessoais são consultados pelo titular. A titularidade é derivada da identidade validada no servidor.
+### e) ADR-AF-001
 
-| Responsáveis pela integração | Contrato inicial | Resultado esperado |
-| --- | --- | --- |
-| Rafael e autores das APIs Java | `POST /api/auth/login` em Aprendizagem retorna token curto. As APIs recebem `Authorization: Bearer` e usam `sub` como identificador do usuário, com perfil `COLABORADOR` ou `GESTOR`. | Requisição autenticada chega ao serviço correto. Token ausente ou inválido retorna `401`. Perfil sem permissão retorna `403`. Uma busca de recurso privado de outro titular retorna `404`. |
-| Beatriz e Leonardo | `POST /api/avaliacoes` cria a avaliação com `competencia` e três notas inteiras de 0 a 10 (`teoria`, `pratica` e `aplicacao`). `GET /api/avaliacoes` lista as avaliações do titular da mais recente para a mais antiga. `POST /api/avaliacoes/{id}/classificacao` consulta ML e registra a classificação atual. | Salvar retorna `201` com ID. Classificar retorna `200` com nível, versão e data da classificação. Falha no ML retorna `503` e a avaliação segue disponível para retomada. |
-| Leonardo e Rafael | `POST /predict` no FastAPI recebe as mesmas três notas e retorna `nivel` (`BASICO`, `INTERMEDIARIO` ou `AVANCADO`) e `versaoModelo`. Worker e API versionam juntos a ordem das features, os rótulos e o artefato. | A resposta usa o modelo carregado. A ativação de uma versão treinada torna essa versão visível na próxima classificação bem-sucedida. |
-| Lucas e Rafael | `POST /api/treinamentos` recebe `versaoDataset` e o cabeçalho `Idempotency-Key`, com escopo por gestor. Retorna `202`, `jobId`, `PENDENTE` e `Location` para `GET /api/treinamentos/{jobId}`. `GET /api/treinamentos` lista os jobs do gestor. Eventos RabbitMQ usam `eventId`, `jobId`, tipo versionado e horário UTC. | Reenvio da mesma solicitação retorna o mesmo job. Reutilizar a chave com dados diferentes retorna `409`. O consumidor registra `EM_EXECUCAO`, `CONCLUIDO` com versão ou `FALHOU` com código de erro. Estados terminais permanecem estáveis sob reentrega. |
-| Matheus Arizono e Beatriz | `GET /api/ia/fontes` lista documentos indexados. `POST /api/ia/recomendacoes` recebe o objetivo da consulta e usa o catálogo de Aprendizagem via `GET /api/cursos`. | Resposta indica cursos reais com trecho, título e versão da fonte. Consulta sem evidência retorna o estado `SEM_EVIDENCIA`. |
-| Matheus Marcolino, Beatriz e Rafael | `POST /api/ia/planos` recebe o objetivo e a autorização explícita de leitura. O agente pode chamar `GET /api/avaliacoes` e `GET /api/cursos` sob a identidade do titular. `GET /api/ia/planos/{id}` consulta o plano. `POST /api/ia/planos/{id}/decisao` aprova ou rejeita. `PATCH /api/ia/planos/{id}/acoes/{acaoId}` registra conclusão. | A geração cria `RASCUNHO`. A confirmação do titular muda para `ATIVO` e habilita o progresso. A rejeição muda para `REJEITADO`. A mesma decisão pode ser repetida e uma decisão conflitante retorna `409`. |
+| Campo | Registro |
+| --- | --- |
+| Título e estado | Adotar microsserviços na AF · Aceito e implementado. |
+| Contexto | A aplicação da AC1/AC2 ganhou classificação, recomendações, orientação autorizada e treinamento. As cargas e os ciclos de mudança dessas funções são diferentes. |
+| Alternativas | Monólito modular híbrido ou microsserviços. A comparação está no item [a](#a-organização-arquitetural-no-código). |
+| Decisão | Separar Aprendizagem, IA, Treinamento e ML. Usar um gateway, APIs REST para interações de resposta imediata e RabbitMQ para o treinamento. |
+| Justificativa | Permite evoluir IA com implantação própria, isolar inferência do treino e registrar pedidos durante a indisponibilidade do processamento. Preserva o domínio existente de Aprendizagem. |
+| Consequência | A equipe precisa operar mais serviços, lidar com falhas de rede e acompanhar estados que convergem por eventos. Uma instância PostgreSQL compartilhada simplifica o laboratório e concentra um ponto comum de falha. |
 
-**Dados de demonstração.** Preparar duas contas de colaborador e uma de gestor, uma competência inicial de comunicação, um catálogo pequeno e um guia institucional fictício com vínculo claro a pelo menos um curso. Versionar dois conjuntos sintéticos de treino para mostrar o modelo inicial e uma nova versão. Usar registros sintéticos próprios para o teste de carga, com avaliações distintas para evitar medir a disputa por um único registro.
+## Evidências da validação
 
-### 4. Implementação e ordem de revisão dos PRs
+Validação em **01/12/2026** via Docker Compose 2.29.1, com 16 CPUs virtuais e 7,76 GiB alocados ao Docker. Os resultados correspondem ao código da AF incluído no commit de integração `32a2f3e`.
 
-- [x] **Marco 0 · Fechar contratos e responsáveis.** A equipe definiu a divisão dos requisitos e Lucas Paifer como tech lead. As rotas do gateway, a propriedade dos dados, os contratos das APIs e os eventos RabbitMQ estão registrados neste README.
-- [x] **Marco 1 · Subir a base Docker.** Aprendizagem reaproveita o Spring Boot atual. IA, Treinamento e ML têm builds próprios em `services/`. O Compose inicia gateway, microsserviços e infraestrutura e automatiza bancos isolados, migrações, dados de demonstração, chaves e download dos modelos. Java 26, Spring Boot 4.1.1 e Spring AI 2.0.3 compilaram e rodaram juntos. [Compatibilidade oficial do Spring AI](https://spring.io/blog/2026/06/12/spring-ai-2-0-0-GA-available-now/)
-- [x] **Marco 2 · Login, avaliação e classificação.** Integrados o login por perfil, o formulário e o histórico, a classificação real por HTTP e o modelo inicial treinado com dados sintéticos. A migração preservou a amostra da AC2. Com o ML fora do ar, as avaliações continuaram salvas e o catálogo disponível.
-- [x] **Marco 3 · Ciclo de treinamento.** Integrados API, painel, outbox, filas duráveis, confirmação de publicação e worker. O FastAPI adota a versão validada publicada pelo worker. A prova de falha cobre retomada do mesmo job e eventos repetidos. [Confirmações e ACKs no RabbitMQ](https://www.rabbitmq.com/docs/confirms)
-- [x] **Marco 4 · RAG e orientação.** Integrados corpus e busca vetorial, consulta REST ao catálogo, recomendação com fonte, geração de rascunho autorizado, aprovação e progresso. O agente consulta as duas ferramentas de leitura previstas. A API valida IDs e pertinência das fontes. [RAG](https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html), [pgvector](https://docs.spring.io/spring-ai/reference/api/vectordbs/pgvector.html) e [ferramentas do Spring AI](https://docs.spring.io/spring-ai/reference/api/tools.html)
-- [x] **Marco 5 · Validar a integração local.** Regressão, suíte Python, lint/build, aceite por HTTP, Cypress e provas dos ASRs concluídos. A etapa opcional de CI foi incorporada ao Jenkinsfile. O build no servidor Jenkins e a revisão em clone da branch de entrega fazem parte do aceite do grupo.
+| Verificação | Resultado |
+| --- | --- |
+| Subida da AF | `docker compose up --build` passou em um projeto Docker com volumes novos. Bancos, chaves e três guias foram preparados. O download dos modelos terminou cerca de 74 s após a criação dos contêineres. |
+| Regressão e migração | 40 testes de Aprendizagem e um teste de integração em PostgreSQL passaram. O gate JaCoCo passou nas 31 classes legadas. Uma conclusão aprovada e os três cursos adicionais foram preservados na migração de uma amostra da AC2. |
+| Testes dos outros serviços | Três testes de IA, dois de Treinamento e dois de ML passaram. Lint e build do Vue também passaram. |
+| Aceite HTTP e Cypress | Os 12 requisitos passaram pelo gateway com os serviços reais. **4/4 cenários Cypress** aprovados em Chrome headless, incluindo avaliação, RAG, orientação e treinamento. |
+| Treino e troca de versão | Job `f4597812-cadb-4399-b952-7133af621755` concluído após a retomada. O novo modelo alcançou 85,42% de acurácia no conjunto sintético de teste e o FastAPI passou a usar essa versão na reclassificação. |
+| Isolamento e privacidade | A IA respondeu `503` durante a parada, e cadastros e consultas continuaram. O aceite também confirmou `401` sem token, `403` por perfil ou ausência de consentimento e `404` no acesso a recursos privados de outro titular. |
 
-| Ordem de integração | PRs e responsáveis | Ponto de aceite para seguir |
-| --- | --- | --- |
-| **1 · Base compartilhada** | `af/00-base` reúne contratos, infraestrutura e rotas do gateway. O tech lead coordena o PR e integra contribuições de quem mantém cada serviço. | Compose inicial roteia as APIs, cada serviço inicia com suas dependências e a regressão da AC2 passa. |
-| **2 · Login e avaliação** | Rafael `AF-11`, Beatriz `AF-01` e Leonardo `AF-03`. Beatriz e Leonardo podem desenvolver em paralelo com fixtures. | Login funciona pelo gateway, avaliação é salva pelo titular e FastAPI responde com modelo de demonstração. |
-| **3 · Fluxos por capacidade** | Beatriz `AF-02` e Leonardo `AF-04` fecham histórico e classificação. Lucas `AF-05` e `AF-06` e Rafael `AF-12` integram a trilha de treino. Matheus Arizono `AF-07` e `AF-08` e Matheus Marcolino `AF-09` e `AF-10` integram a trilha de IA. | As três trilhas têm PRs independentes. Treinamento e IA podem começar após a base com os contratos e fixtures, enquanto classificação e histórico são integrados. |
-| **4 · Integração da entrega** | Tech lead confere a rastreabilidade dos 12 PRs integrados e os autores registram evidências dos seus requisitos. | Validar a revisão candidata em clone limpo, ensaiar o vídeo e gravar com a revisão já identificada no README. |
-
-**Revisão pela equipe.** A implementação integrada está na branch local `af/implementacao`. Lucas Paifer coordena a revisão e a organização dos PRs de contribuição real antes da gravação. A branch padrão do repositório de partida é `master`. A entrega pede `main` como destino. Registrar a revisão aprovada para o vídeo.
-
-**Cenário de integração para o ensaio.** Uma colaboradora fictícia registra uma avaliação de comunicação, consulta seu nível e compara com a avaliação anterior. A plataforma sugere um curso do catálogo com um trecho do guia institucional. Ela autoriza a leitura do seu histórico para receber um plano, revisa a proposta, confirma e registra uma ação concluída. Em outra sessão, o gestor solicita treino com o ML parado, acompanha o mesmo job até a conclusão e verifica a nova versão na classificação.
-
-### 5. Git, README e aceite da entrega
-
-- [ ] **Por requisito:** abrir branch `af/NN-nome-do-requisito` e PR com referência ao `AF-NN`, código desenvolvido pelo responsável, teste de aceite e atualização da arquitetura/evidência no README. Vincular cada ID aos seus commits, PR e roteiro de demonstração. Lucas Paifer revisa, verifica as provas e aprova o merge. Preparar a branch `main` como destino da entrega antes dos PRs e revisar o apontamento do Jenkins durante a transição da branch padrão.
-- [ ] **README para correção:** trocar a arquitetura proposta pela implementada e incluir C4 de Contexto, Contêineres, Componentes dos módulos de IA/treinamento e visão de Código de um caso de uso que mostre portas e adapters. Registrar ADR, alternativas, três ASRs com resultados, fluxos REST/AMQP, perfil e credenciais fictícias da demo, URL do frontend e limitações observadas. Atualizar a tabela dos 12 requisitos com autor, PR e evidência. Inserir URL do vídeo e data real da apresentação.
-- [ ] **Comando da entrega:** provar que o primeiro start em clone limpo funciona com `docker compose up --build`, exatamente como exigido. Automatizar criação de contas e dados de demonstração, migrações, preparação do Ollama e indexação do corpus. Usar valores padrão de laboratório, sem instalação manual de dependências ou chave externa. Documentar conexão para o primeiro download, recursos observados e o tempo até a UI indicar disponibilidade da IA. Demonstrar pelo navegador no endereço registrado no README.
-- [ ] **Aceite de equipe:** conferir 12 incrementos demonstráveis, dois por pessoa, com código e contribuição à documentação. Preencher resultados reais dos ASRs, incluindo metas eventualmente abaixo do alvo. Conferir o repositório público ou acessível à professora e testar a URL do vídeo como espectador.
-
-| Evidência de fechamento | Responsável pela coleta | O que anexar ao README |
-| --- | --- | --- |
-| Execução em clone limpo e deploy isolado de IA (`RNF04`) | Tech lead e Matheus Arizono | Revisão Git, log do Compose, estado dos serviços e requisições de cadastro e consulta durante o reinício de IA. |
-| Classificação sob carga (`RNF01`) | Leonardo e Beatriz | Comando de carga, duração, 300 usuários simultâneos, p95, erros e percentual de consultas bem-sucedidas em até 2 s. |
-| Treino com ML indisponível (`RNF02`) | Lucas e Rafael | Mesmo identificador do job desde o `202` com ML parado até o resultado após religar, incluindo versão do modelo e prova de reentrega. |
-| Privacidade e autorização do agente (`RNF03`) | Rafael e Matheus Marcolino | Testes com duas contas, leitura autorizada, recusa de acesso cruzado, confirmação do titular e rejeição sem ativação do plano. |
-| RAG e regressão da AC2 | Matheus Arizono e autores dos fluxos | Exemplo com citação real, caso sem evidência, resultado Cypress e relatórios de regressão. |
-
-**Como repetir o aceite.** Inicie a AF pelo comando da seção inicial. Em outro terminal, com Python disponível, execute o script pelo gateway. A opção de falhas para e religa os serviços do projeto Compose indicado e é destinada a uma cópia de laboratório.
+Em um ambiente de laboratório com a AF em execução, os testes podem ser repetidos em outro terminal:
 
 ```sh
 python scripts/af-aceite.py
 python scripts/af-carga.py --usuarios 300 --segundos 45 --aquecimento 10
 ```
 
-Para incluir a prova de indisponibilidade e retomada, passe `--falhas-no-projeto` com o nome real do projeto Docker descartável que atende à URL do teste. O script confirma a resposta `202`, acompanha o mesmo ID até a conclusão e para a IA separadamente para verificar o cadastro e a consulta.
+O teste de carga usou uma conta de demonstração e avaliações sintéticas distintas para simular os 300 usuários virtuais. Para demonstrar as falhas em um projeto Docker descartável, o script de aceite também aceita `--falhas-no-projeto` com o nome desse projeto. O Jenkinsfile oferece o parâmetro `VALIDAR_AF`. A validação registrada foi executada diretamente pelo Docker. A rodada no servidor Jenkins permanece pendente. [Aceite](scripts/af-aceite.py) · [Carga](scripts/af-carga.py) · [Cypress](frontend/cypress/af/fluxos.cy.js) · [Jenkinsfile](Jenkinsfile)
 
-O [aceite](scripts/af-aceite.py) percorre os 12 itens pelas APIs reais, incluindo consulta sem evidência, titularidade, autorização, rejeição e aprovação de plano. O [ensaio de carga](scripts/af-carga.py) usa uma conta autenticada e avaliações sintéticas distintas para os usuários virtuais. A variável opcional `AF_DEMO_PASSWORD` deve ter o mesmo valor no Compose e nos testes.
+## Limitações e considerações finais
 
-**Resultados verificados em 01/12/2026.** A execução usou Docker Desktop 27.1.1, Compose 2.29.1, 16 CPUs virtuais e 7,76 GiB no Docker.
+- A avaliação cobre Comunicação com dados sintéticos. A acurácia se refere ao conjunto de teste simulado.
+- O RAG consulta três guias fictícios. O agente consulta catálogo e histórico autorizado e gera até três ações para revisão do titular.
+- A geração local em CPU pode levar dezenas de segundos. O cenário de orientação levou cerca de 60 s no Cypress. As medições de carga valem para o hardware e a janela informados.
+- O ambiente de entrega tem um worker e uma instância PostgreSQL. A separação foi demonstrada na implantação dos serviços, na troca de versão do modelo e na recuperação do treinamento.
 
-| Verificação | Resultado |
-| --- | --- |
-| Comando exigido | `docker compose up --build` em projeto Docker com volumes novos. Bancos e chaves preparados, modelos baixados automaticamente, três guias indexados e frontend ativo na porta 5173. Após o build, passaram cerca de 74 s entre criar os contêineres e concluir o download dos modelos. |
-| Regressão Java e PostgreSQL | 40 testes em Aprendizagem, incluindo dois novos da AF, mais um teste de integração no PostgreSQL. Os checks do JaCoCo passaram nas 31 classes legadas. |
-| Testes por serviço | Três testes da IA, dois de Treinamento e dois de ML passaram. Lint e build do frontend passaram. |
-| Migração de Aprendizagem | Banco de teste com aluno, curso e conclusão já gravados recebeu a migração da AF. O Flyway marcou baseline e versão 1. A consulta manteve o aluno, a conclusão aprovada e seus três cursos adicionais. |
-| RNF01 · Carga de classificação | 300 usuários virtuais, 10 s de aquecimento e 45 s medidos. **9.131 consultas reais**, zero falhas, p95 de **1.152,13 ms** e **100%** de sucesso em até 2 s. [Dados do ensaio](docs/evidencias/af-carga-2026-12-01.json) |
-| RNF02 · Indisponibilidade e retomada | O job `f4597812-cadb-4399-b952-7133af621755` recebeu `202` e ficou pendente com FastAPI, worker e RabbitMQ parados. Após retomada, concluiu com acurácia de 85,42% no teste sintético e o FastAPI passou a usar a versão produzida. A repetição dos eventos pelo RabbitMQ manteve o estado terminal. |
-| RNF03 · Privacidade e consentimento | Sem token, a API respondeu `401`. Um colaborador recebeu `403` ao solicitar treinamento. Uma segunda conta recebeu `404` ao tentar consultar avaliação, classificar ou confirmar plano alheio. A IA exigiu consentimento, e o titular aprovou, concluiu uma ação e rejeitou outro rascunho. |
-| RNF04 · Isolamento da IA | Com o serviço de IA parado, sua rota retornou `503` e Aprendizagem continuou cadastrando e listando cursos. Após o reinício independente, as mesmas três fontes ficaram disponíveis. |
-| Aceite integrado por HTTP | Os 12 itens passaram com PostgreSQL, RabbitMQ, FastAPI, Spring AI e Ollama reais. O RAG retornou o curso com o trecho do guia e respondeu sem evidência à pergunta fora do corpus. |
-| Cypress no Chrome headless | **4/4 aprovados** pelo gateway. Avaliação e classificação, recomendação com fonte, consentimento e conclusão de ação de orientação, solicitação e conclusão de treino. |
+A AF atende à proposta de avaliação, recomendação e orientação e liga essas funções à prova de retomada do treino. Os diagramas, as rotas e as evidências mostram onde os serviços colaboram e onde podem falhar de forma independente.
 
-O job Jenkins existente oferece o parâmetro `VALIDAR_AF`. A etapa usa um projeto Docker descartável sem publicar portas de host, executa o aceite e Cypress, e arquiva os logs, XML e vídeos. Os resultados acima foram coletados executando o Docker diretamente. A execução do novo estágio no servidor Jenkins fica para a revisão da equipe. A cobertura JaCoCo de 100% é o gate das classes legadas analisadas. Os testes unitários da AF de Aprendizagem geram um relatório separado em `target/site/jacoco-af/index.html`. [Jenkinsfile](Jenkinsfile) e [cenários Cypress da AF](frontend/cypress/af/fluxos.cy.js)
+## Publicação da entrega
 
-Os logs, XML e vídeo da validação local estão em `artifacts/af-validacao-2026-12-01/` no ambiente de desenvolvimento. O arquivo de carga está versionável no repositório. A execução usou o estado local da branch `af/implementacao` sobre a base `582b8e2`.
+A branch `af/implementacao` contém a integração publicada da AF. A revisão da equipe deve vincular as contribuições individuais a commits e PRs, preparar a `main` como destino indicado na entrega e identificar a revisão usada na gravação. Após publicar o vídeo como não listado, inserir o link no quadro inicial e conferir o acesso ao GitHub e ao YouTube como espectador.
 
-**Limites para o vídeo.** O classificador usa dados sintéticos e cobre a competência de comunicação. A acurácia medida se aplica ao conjunto de teste sintético. O RAG usa três guias fictícios com temas de elegibilidade e recuperação vetorial. O agente tem duas ferramentas de leitura e gera até três ações que o titular pode confirmar na tela. O cenário de orientação levou cerca de 60 s no Cypress com geração local em CPU. Deixe o modelo aquecido e tenha um rascunho aberto para o ensaio. A demo usa um worker e uma instância PostgreSQL compartilhada pelos três bancos lógicos. Os números do ensaio representam o ambiente e a janela medidos.
+---
 
-### 6. Roteiro obrigatório do vídeo — 20 minutos
+## Educação Continuada Gamificada
 
-| Tempo | Ordem e conteúdo |
-| --- | --- |
-| 00:00–01:30 | **a)** Seis integrantes dizem nome completo e RA. Apresentar o projeto **AF grupo 5 prática ATDD** e informar a data. |
-| 01:30–03:00 | **b)** Explicar problema, RFs da AF e os 12 incrementos sobre AC1/AC2. |
-| 03:00–05:30 | **c)** Abrir o README do GitHub e mostrar os diagramas C4 de como o sistema foi entregue. |
-| 05:30–14:30 | **d)** Cerca de 90 s por integrante para mostrar seus dois requisitos, seu trecho de documentação e código/PR. Usar a demo compartilhada para percorrer avaliação, classificação, RAG, orientação e treinamento. |
-| 14:30–16:00 | **e)** Explicar responsabilidades dos serviços, separação de deploy e gateway Nginx. |
-| 16:00–17:00 | **f)** Mostrar a arquitetura hexagonal com um caso de uso, sua porta, o adapter real e o teste. |
-| 17:00–18:30 | **g)** Justificar REST e RabbitMQ, mostrando a evidência de aceite e retomada do treinamento com ML parado. |
-| 18:30–19:30 | **h)** Apresentar limitações reais, como tamanho dos dados sintéticos, recursos do modelo local e resultados do ensaio de carga. |
-| 19:30–20:00 | **i)** Considerações finais e indicação da revisão do GitHub usada na demo. |
+Projeto desenvolvido para a disciplina de DevOps & QA utilizando os conceitos de Acceptance Test Driven Development (ATDD), combinando BDD e TDD.
 
-- [ ] Antes de gravar, iniciar a AF, entrar com as duas funções e confirmar que os três guias estão disponíveis. Preparar uma avaliação de Comunicação e uma segunda aba autenticada como gestor. Usar janelas separadas para facilitar a troca de perfis.
-- [ ] Preparar os dados da demo. A avaliação com notas 8, 9 e 8 retornou nível avançado no modelo inicial. Usar a pergunta sobre mensagens claras para mostrar a citação e a pergunta “Como adubar um cacto cultivado em vaso?” para mostrar a resposta sem evidência. Deixar o relatório do teste de falha pronto para exibir no item **g**.
-- [ ] No bloco **d**, usar as janelas de 90 segundos nesta ordem: 05:30 Beatriz, 07:00 Leonardo, 08:30 Lucas, 10:00 Matheus Arizono, 11:30 Matheus Marcolino e 13:00 Rafael. Cada pessoa mostra a tela, a responsabilidade no C4 e o código de seus dois itens.
-- [ ] Gravar com **todos com a câmera aberta durante toda a apresentação**, conforme o enunciado. Publicar o vídeo como **não listado no YouTube** e entregar o link do vídeo e o link do GitHub com fontes, commits e PRs.
+O estudo de caso é uma plataforma de educação continuada gamificada. Alunos dos planos Básico ou Premium concluem cursos, recebem três cursos adicionais a cada conclusão aprovada (curso concluído e nota final de pelo menos 7,0) e podem consultar o histórico de tentativas e liberações acumuladas.
 
 ## Evolução arquitetural B1
 
