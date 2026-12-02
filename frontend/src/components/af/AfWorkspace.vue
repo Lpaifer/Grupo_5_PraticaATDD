@@ -10,6 +10,26 @@ import AfTreinos from './AfTreinos.vue'
 import './af.css'
 
 const sessao = ref(null)
+const segundosRestantes = ref(null)
+const avisarExpiracao = computed(() => segundosRestantes.value !== null && segundosRestantes.value <= 60)
+let relogio
+
+function pararRelogio() {
+  clearInterval(relogio)
+  segundosRestantes.value = null
+}
+
+function acompanharSessao(duracao, inicio) {
+  pararRelogio()
+  if (!Number.isFinite(duracao) || duracao < 0) return
+  const prazo = inicio + duracao * 1000
+  function atualizar() {
+    segundosRestantes.value = Math.max(0, Math.ceil((prazo - Date.now()) / 1000))
+    if (segundosRestantes.value === 0) expirar()
+  }
+  relogio = setInterval(atualizar, 1000)
+  atualizar()
+}
 const login = ref('')
 const senha = ref('')
 const tela = ref('')
@@ -30,10 +50,12 @@ async function entrar() {
   aguardando.value = true
   erro.value = ''
   try {
+    const inicio = Date.now()
     const dados = await enviar('/api/auth/login', { login: login.value.trim(), senha: senha.value })
     usarToken(dados.token)
     sessao.value = { nome: dados.nome, perfil: dados.perfil }
     tela.value = navegacao.value[0]
+    acompanharSessao(dados.expiraEmSegundos, inicio)
   } catch (falha) {
     erro.value = falha.message
   } finally {
@@ -43,6 +65,7 @@ async function entrar() {
 }
 
 function sair() {
+  pararRelogio()
   usarToken('')
   sessao.value = null
   tela.value = ''
@@ -55,7 +78,10 @@ function expirar() {
 }
 
 onMounted(() => window.addEventListener('af-sessao-expirada', expirar))
-onUnmounted(() => window.removeEventListener('af-sessao-expirada', expirar))
+onUnmounted(() => {
+  pararRelogio()
+  window.removeEventListener('af-sessao-expirada', expirar)
+})
 </script>
 
 <template>
@@ -82,6 +108,10 @@ onUnmounted(() => window.removeEventListener('af-sessao-expirada', expirar))
       </details>
     </main>
     <main v-else class="af-conteudo">
+      <div v-if="avisarExpiracao" class="af-card af-aviso" role="alert">
+        Sua sessão expira em {{ segundosRestantes }} {{ segundosRestantes === 1 ? 'segundo' : 'segundos' }}. Entre novamente para continuar.
+        <button type="button" class="af-secondary" @click="sair">Sair e entrar novamente</button>
+      </div>
       <nav class="af-nav" aria-label="Áreas do projeto">
         <button v-for="item in navegacao" :key="item" type="button"
                 :aria-current="tela === item ? 'page' : undefined"

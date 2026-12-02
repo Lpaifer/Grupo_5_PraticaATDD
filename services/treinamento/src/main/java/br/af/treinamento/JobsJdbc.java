@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 class JobsJdbc implements Treinamentos.Jobs {
     private final JdbcClient banco;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     record Pendente(UUID eventId, UUID jobId, String dataset, Instant criadoEm) { }
 
     JobsJdbc(JdbcClient banco) { this.banco = banco; }
@@ -57,12 +59,14 @@ class JobsJdbc implements Treinamentos.Jobs {
     public void aplicar(Treinamentos.Resultado evento, Treinamentos.Status estado) {
         banco.sql("""
                 update af_jobs set status = :novo, modelo = :modelo, acuracia = :acuracia,
-                    codigo_erro = :erro, atualizado_em = now()
+                    codigo_erro = :erro, metricas_por_classe = cast(:metricas as jsonb), atualizado_em = now()
                 where id = :id and (status = 'PENDENTE'
                     or (status = 'EM_EXECUCAO' and :novo in ('CONCLUIDO', 'FALHOU')))
                 """).param("novo", estado.name())
                 .param("modelo", estado == Treinamentos.Status.CONCLUIDO ? evento.versaoModelo() : null)
                 .param("acuracia", estado == Treinamentos.Status.CONCLUIDO ? evento.acuracia() : null)
+                .param("metricas", estado == Treinamentos.Status.CONCLUIDO && evento.metricasPorClasse() != null
+                        ? JSON.writeValueAsString(evento.metricasPorClasse()) : null)
                 .param("erro", estado == Treinamentos.Status.FALHOU ? evento.codigoErro() : null)
                 .param("id", evento.jobId()).update();
     }
@@ -84,7 +88,12 @@ class JobsJdbc implements Treinamentos.Jobs {
         return new Treinamentos.Job(rs.getObject("id", UUID.class), rs.getString("dataset"),
                 Treinamentos.Status.valueOf(rs.getString("status")), rs.getString("modelo"),
                 rs.getObject("acuracia", Double.class), rs.getString("codigo_erro"),
-                instante(rs, "criado_em"), instante(rs, "atualizado_em"), rs.getObject("job_origem_id", UUID.class));
+                instante(rs, "criado_em"), instante(rs, "atualizado_em"), rs.getObject("job_origem_id", UUID.class),
+                metricas(rs.getString("metricas_por_classe")));
+    }
+
+    private static List<Treinamentos.MetricaClasse> metricas(String valor) {
+        return valor == null ? null : List.of(JSON.readValue(valor, Treinamentos.MetricaClasse[].class));
     }
 
     private static Instant instante(ResultSet rs, String coluna) throws SQLException {

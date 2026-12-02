@@ -56,8 +56,8 @@ O cadastro de colaboradores e cursos reaproveita a AC1. As conclusões, recompen
 | Matheus Arizono · 235912 | **AF-08 · Recomendar com RAG** | RF03 | A resposta indica curso do catálogo com trecho da fonte. Uma pergunta fora do corpus recebe `SEM_EVIDENCIA`. [Busca vetorial](services/ia/src/main/java/br/af/ia/CorpusPgvector.java) |
 | Matheus Marcolino · 161109 | **AF-09 · Gerar orientação autorizada** | RF04, RNF03 | Com consentimento, o agente consulta as ferramentas de leitura e gera rascunho. [Integração Spring AI](services/ia/src/main/java/br/af/ia/OllamaAssistente.java) |
 | Matheus Marcolino · 161109 | **AF-10 · Decidir e acompanhar o plano** | RF04, RNF03 | O titular aprova ou rejeita a proposta e marca ações como concluídas em um plano ativo. [Tela](frontend/src/components/af/AfPlanos.vue) |
-| Rafael Amorim · 223380 | **AF-11 · Autenticar e controlar acesso** | RF01–RF05, RNF03 | Login e permissões por perfil e titularidade, verificados em cada API Java. [Identidade](src/main/java/org/example/grupo_5_praticaatdd/af/IdentidadeAf.java) · [Validação JWT](services/security/src/main/java/br/af/security/TokensAf.java) |
-| Rafael Amorim · 223380 | **AF-12 · Executar treino assíncrono** | RF05, RNF02 | O worker treina, avalia e publica uma versão válida. Em caso de falha, a versão anterior permanece ativa. [Worker](services/ml/af_ml/worker.py) · [Modelo](services/ml/af_ml/modelo.py) |
+| Rafael Amorim · 223380 | **AF-11 · Autenticar e controlar acesso** | RF01–RF05, RNF03 | Login e permissões por perfil e titularidade, verificados em cada API Java. A interface avisa no último minuto usando `expiraEmSegundos` retornado no login e encerra a sessão ao vencer o prazo. [Identidade](src/main/java/org/example/grupo_5_praticaatdd/af/IdentidadeAf.java) · [Validação JWT](services/security/src/main/java/br/af/security/TokensAf.java) |
+| Rafael Amorim · 223380 | **AF-12 · Executar treino assíncrono** | RF05, RNF02 | O worker treina, avalia e publica uma versão válida, incluindo métricas por classe e matriz de confusão no painel do gestor. Em caso de falha, a versão anterior permanece ativa. [Worker](services/ml/af_ml/worker.py) · [Modelo](services/ml/af_ml/modelo.py) |
 
 ### Evoluções de Lucas Paifer
 
@@ -78,6 +78,13 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d af_treinamento 
 Filtre por **Falhou**, solicite a nova tentativa e selecione **Todos os estados** para acompanhar os dois registros. O worker processa a nova tentativa pelo fluxo normal.
 
 </details>
+
+### Evoluções de Rafael Amorim
+
+- **AF-11 · Aviso de expiração.** O prazo retornado no login controla o relógio da sessão. No último minuto aparece um aviso com contagem regressiva e acesso para sair e entrar novamente. Ao expirar, a interface encerra a sessão mesmo sem uma nova chamada à API.
+- **AF-12 · Métricas por classe.** Cada novo treinamento aprovado registra precisão, recall, F1, suporte, acertos, erros e matriz de confusão dos níveis Básico, Intermediário e Avançado. O gestor pode consultar os resultados em **Treinamentos de ML → Métricas por nível**. Treinamentos antigos continuam disponíveis, com indicação quando não possuem métricas.
+
+Implementação, critérios de aceite e validação: [Rafael — AF-11 e AF-12](docs/Rafael_AF.md).
 
 ## Respostas ao estudo de caso
 

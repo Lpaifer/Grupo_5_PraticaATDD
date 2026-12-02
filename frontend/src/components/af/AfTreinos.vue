@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { apiRequest } from '../../services/api'
-import { dataCurta } from '../../services/af'
+import { dataCurta, niveis } from '../../services/af'
 
 const versaoDataset = ref('comunicacao-v2')
 const chaves = new Map()
@@ -115,6 +115,35 @@ onUnmounted(() => clearInterval(intervalo))
             <small v-if="job.jobOrigemId">Tentativa do treino <code>{{ job.jobOrigemId }}</code></small>
             <span v-if="job.versaoModelo">Modelo <code>{{ job.versaoModelo }}</code></span>
             <span v-if="job.acuracia != null">Acurácia no conjunto sintético: {{ (job.acuracia * 100).toFixed(1) }}%</span>
+            <details v-if="job.metricasPorClasse?.length" class="af-metricas">
+              <summary>Métricas por nível</summary>
+              <p>Resultados no conjunto sintético de teste. Suporte é a quantidade de exemplos reais de cada nível.</p>
+              <table>
+                <caption>Qualidade por nível</caption>
+                <thead><tr><th scope="col">Nível</th><th scope="col">Suporte</th><th scope="col">Acertos</th><th scope="col">Erros</th><th scope="col">Precisão</th><th scope="col">Recall</th><th scope="col">F1</th></tr></thead>
+                <tbody>
+                  <tr v-for="metrica in job.metricasPorClasse" :key="metrica.nivel">
+                    <th scope="row">{{ niveis[metrica.nivel] }}</th>
+                    <td>{{ metrica.suporte }}</td><td>{{ metrica.acertos }}</td><td>{{ metrica.erros }}</td>
+                    <td>{{ (metrica.precisao * 100).toFixed(1) }}%</td>
+                    <td>{{ (metrica.recall * 100).toFixed(1) }}%</td>
+                    <td>{{ (metrica.f1 * 100).toFixed(1) }}%</td>
+                  </tr>
+                </tbody>
+              </table>
+              <table>
+                <caption>Matriz de confusão: nível real nas linhas, previsão nas colunas</caption>
+                <thead><tr><th scope="col">Real / Previsto</th><th v-for="(rotulo, nivel) in niveis" :key="nivel" scope="col">{{ rotulo }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="metrica in job.metricasPorClasse" :key="metrica.nivel">
+                    <th scope="row">{{ niveis[metrica.nivel] }}</th>
+                    <td v-for="(_, nivel) in niveis" :key="nivel">{{ metrica.previsoes[nivel] }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p>Precisão: acertos entre as previsões do nível. Recall: acertos entre os exemplos reais do nível. F1: equilíbrio entre precisão e recall.</p>
+            </details>
+            <span v-else-if="job.status === 'CONCLUIDO'">Métricas por nível não disponíveis para este treinamento.</span>
             <span v-if="job.codigoErro">Falha: {{ job.codigoErro }}</span>
             <button v-if="job.status === 'FALHOU'" type="button" class="af-secondary"
               :disabled="enviando" @click="tentarNovamente(job)">Tentar novamente</button>

@@ -1,9 +1,13 @@
 package br.af.treinamento;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
@@ -21,7 +25,7 @@ class TreinamentosTest {
     @Test
     void rejeitaResultadoQueAtivaModeloDeOutroJob() {
         var evento = new Treinamentos.Resultado(UUID.randomUUID(), UUID.randomUUID(), "training.completed.v1",
-                Instant.EPOCH, "ml-" + UUID.randomUUID(), 0.91, null);
+                Instant.EPOCH, "ml-" + UUID.randomUUID(), 0.91, null, null);
         assertThrows(IllegalArgumentException.class, () -> casos.aplicar(evento));
         verifyNoInteractions(jobs);
     }
@@ -58,8 +62,49 @@ class TreinamentosTest {
         verifyNoMoreInteractions(jobs);
     }
 
+    @Test
+    void aceitaEventoComMetricasEComprovacaoDosErros() {
+        var id = UUID.randomUUID();
+        var evento = new Treinamentos.Resultado(UUID.randomUUID(), id, "training.completed.v1",
+                Instant.EPOCH, "ml-" + id, 1.0, null, metricas());
+        var json = JsonMapper.builder().build();
+        var recebido = json.readValue(json.writeValueAsString(evento), Treinamentos.Resultado.class);
+        casos.aplicar(recebido);
+        assertEquals(evento, recebido);
+        verify(jobs).aplicar(recebido, Treinamentos.Status.CONCLUIDO);
+    }
+
+    @Test
+    void preservaCompatibilidadeComEventoAnteriorSemMetricas() {
+        var id = UUID.randomUUID();
+        var evento = new Treinamentos.Resultado(UUID.randomUUID(), id, "training.completed.v1",
+                Instant.EPOCH, "ml-" + id, 0.85, null, null);
+        casos.aplicar(evento);
+        verify(jobs).aplicar(evento, Treinamentos.Status.CONCLUIDO);
+    }
+
+    @Test
+    void rejeitaContagensInconsistentesAntesDePersistir() {
+        var id = UUID.randomUUID();
+        var invalidas = new java.util.ArrayList<>(metricas());
+        invalidas.set(0, new Treinamentos.MetricaClasse("BASICO", 1, 1, 1, 2, 2, 1,
+                Map.of("BASICO", 2, "INTERMEDIARIO", 0, "AVANCADO", 0)));
+        var evento = new Treinamentos.Resultado(UUID.randomUUID(), id, "training.completed.v1",
+                Instant.EPOCH, "ml-" + id, 0.85, null, invalidas);
+        assertThrows(IllegalArgumentException.class, () -> casos.aplicar(evento));
+        verifyNoInteractions(jobs);
+    }
+
+    private static List<Treinamentos.MetricaClasse> metricas() {
+        return List.of("BASICO", "INTERMEDIARIO", "AVANCADO").stream()
+                .map(nivel -> new Treinamentos.MetricaClasse(nivel, 1, 1, 1, 2, 2, 0,
+                        Map.of("BASICO", nivel.equals("BASICO") ? 2 : 0,
+                               "INTERMEDIARIO", nivel.equals("INTERMEDIARIO") ? 2 : 0,
+                               "AVANCADO", nivel.equals("AVANCADO") ? 2 : 0))).toList();
+    }
+
     private static Treinamentos.Job job(Treinamentos.Status estado, UUID origem) {
         return new Treinamentos.Job(UUID.randomUUID(), "comunicacao-v2", estado, null, null, null,
-                Instant.EPOCH, Instant.EPOCH, origem);
+                Instant.EPOCH, Instant.EPOCH, origem, null);
     }
 }

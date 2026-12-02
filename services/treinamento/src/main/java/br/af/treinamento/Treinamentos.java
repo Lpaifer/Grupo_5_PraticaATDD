@@ -2,6 +2,7 @@ package br.af.treinamento;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -10,9 +11,9 @@ final class Treinamentos {
     private static final Set<String> DATASETS = Set.of("comunicacao-v1", "comunicacao-v2");
     enum Status { PENDENTE, EM_EXECUCAO, CONCLUIDO, FALHOU }
     record Job(UUID jobId, String versaoDataset, Status status, String versaoModelo, Double acuracia,
-               String codigoErro, Instant criadoEm, Instant atualizadoEm, UUID jobOrigemId) { }
+               String codigoErro, Instant criadoEm, Instant atualizadoEm, UUID jobOrigemId, List<MetricaClasse> metricasPorClasse) { }
     record Resultado(UUID eventId, UUID jobId, String tipo, Instant ocorridoEm,
-                     String versaoModelo, Double acuracia, String codigoErro) {
+                     String versaoModelo, Double acuracia, String codigoErro, List<MetricaClasse> metricasPorClasse) {
         Status estado() {
             if (eventId == null || jobId == null || ocorridoEm == null || tipo == null) {
                 throw new IllegalArgumentException("Evento incompleto");
@@ -30,6 +31,14 @@ final class Treinamentos {
                     || acuracia == null || !Double.isFinite(acuracia) || acuracia < 0 || acuracia > 1) {
                 throw new IllegalArgumentException("Resultado de treino inválido");
             }
+            if (metricasPorClasse != null) {
+                if (metricasPorClasse.size() != 3 || metricasPorClasse.stream().anyMatch(java.util.Objects::isNull)
+                        || !metricasPorClasse.stream().map(MetricaClasse::nivel).collect(java.util.stream.Collectors.toSet())
+                                .equals(Set.of("BASICO", "INTERMEDIARIO", "AVANCADO"))) {
+                    throw new IllegalArgumentException("Classes de treinamento inválidas");
+                }
+                metricasPorClasse.forEach(MetricaClasse::validar);
+            }
             return Status.CONCLUIDO;
         }
 
@@ -38,6 +47,24 @@ final class Treinamentos {
                 throw new IllegalArgumentException("Falha desconhecida");
             }
             return Status.FALHOU;
+        }
+    }
+
+    record MetricaClasse(String nivel, double precisao, double recall, double f1,
+                         int suporte, int acertos, int erros, Map<String, Integer> previsoes) {
+        void validar() {
+            if (!proporcao(precisao) || !proporcao(recall) || !proporcao(f1)
+                    || suporte < 0 || acertos < 0 || erros < 0 || (long) acertos + erros != suporte
+                    || previsoes == null || !previsoes.keySet().equals(Set.of("BASICO", "INTERMEDIARIO", "AVANCADO"))
+                    || previsoes.values().stream().anyMatch(n -> n == null || n < 0)
+                    || previsoes.values().stream().mapToLong(Integer::longValue).sum() != suporte
+                    || previsoes.get(nivel) != acertos) {
+                throw new IllegalArgumentException("Métricas por classe inválidas");
+            }
+        }
+
+        private static boolean proporcao(double valor) {
+            return Double.isFinite(valor) && valor >= 0 && valor <= 1;
         }
     }
 
