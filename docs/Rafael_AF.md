@@ -1,6 +1,6 @@
 # Rafael Amorim · Evoluções AF-11 e AF-12
 
-RA 223380. Branch `rafael-af11-sessao-af12-metricas`, a partir de `master` no commit `834ae99`.
+RA 223380. Branch `Rafal-AF`, a partir de `master` no commit `834ae99`.
 
 ## AF-11 · Avisar antes da sessão expirar
 
