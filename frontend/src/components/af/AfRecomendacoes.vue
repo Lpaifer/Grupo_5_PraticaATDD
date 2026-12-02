@@ -8,6 +8,25 @@ const fontes = ref([])
 const resultado = ref(null)
 const consultando = ref(false)
 const erro = ref('')
+const guia = ref(null)
+const abrindo = ref('')
+
+async function abrirGuia(id) {
+  if (guia.value?.id === id) {
+    guia.value = null
+    return
+  }
+  abrindo.value = id
+  guia.value = null
+  erro.value = ''
+  try {
+    guia.value = await apiRequest(`/api/ia/fontes/${encodeURIComponent(id)}`)
+  } catch (falha) {
+    erro.value = falha.message
+  } finally {
+    abrindo.value = ''
+  }
+}
 
 async function carregarFontes() {
   try {
@@ -69,6 +88,17 @@ onMounted(carregarFontes)
           <li v-for="fonte in fontes" :key="fonte.id">
             <strong>{{ fonte.titulo }}</strong>
             <small>Versão {{ fonte.versao }}</small>
+            <button type="button" class="af-secondary" :disabled="Boolean(abrindo)"
+                    :aria-expanded="guia?.id === fonte.id"
+                    :aria-label="`${guia?.id === fonte.id ? 'Fechar' : 'Abrir'} ${fonte.titulo}`"
+                    @click="abrirGuia(fonte.id)">
+              {{ abrindo === fonte.id ? 'Abrindo…' : guia?.id === fonte.id ? 'Fechar guia' : 'Abrir guia' }}
+            </button>
+            <article v-if="guia?.id === fonte.id" class="af-guia">
+              <h3>{{ guia.titulo }}</h3>
+              <small>Versão {{ guia.versao }} · Curso relacionado: {{ guia.curso }}</small>
+              <blockquote>{{ guia.trecho }}</blockquote>
+            </article>
           </li>
         </ul>
       </section>

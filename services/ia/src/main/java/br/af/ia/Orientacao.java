@@ -63,6 +63,10 @@ final class Orientacao {
     }
 
     List<Fonte> fontes() { return indice.prontas(); }
+    Fonte fonte(String id) {
+        return indice.prontas().stream().filter(fonte -> fonte.id().equals(id)).findFirst()
+                .orElseThrow(FonteNaoEncontrada::new);
+    }
 
     Recomendacao recomendar(Identidade identidade, String objetivo) {
         var fontes = indice.recuperar(objetivo);
@@ -121,6 +125,7 @@ final class Orientacao {
     }
 
     static final class NaoEncontrado extends RuntimeException { }
+    static final class FonteNaoEncontrada extends RuntimeException { }
     static final class Conflito extends RuntimeException { }
     static final class SemAutorizacao extends RuntimeException { }
     static final class Indisponivel extends RuntimeException {

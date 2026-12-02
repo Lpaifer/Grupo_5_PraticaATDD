@@ -40,6 +40,9 @@ class OrientacaoHttp {
     @GetMapping("/fontes")
     List<Orientacao.Fonte> fontes() { return orientacao.fontes(); }
 
+    @GetMapping("/fontes/{id}")
+    Orientacao.Fonte fonte(@PathVariable String id) { return orientacao.fonte(id); }
+
     @PostMapping("/recomendacoes")
     Orientacao.Recomendacao recomendar(@AuthenticationPrincipal Jwt token, @Valid @RequestBody Objetivo entrada) {
         return orientacao.recomendar(identidade(token), entrada.objetivo());
@@ -85,6 +88,11 @@ class OrientacaoHttp {
     @ExceptionHandler(Orientacao.NaoEncontrado.class)
     ProblemDetail naoEncontrado() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Plano ou ação não encontrado.");
+    }
+
+    @ExceptionHandler(Orientacao.FonteNaoEncontrada.class)
+    ProblemDetail fonteNaoEncontrada() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Guia não encontrado ou ainda não indexado.");
     }
 
     @ExceptionHandler(Orientacao.Conflito.class)
