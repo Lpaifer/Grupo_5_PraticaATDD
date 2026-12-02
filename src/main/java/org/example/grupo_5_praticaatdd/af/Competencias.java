@@ -17,13 +17,15 @@ final class Competencias {
         private static boolean invalida(int nota) { return nota < 0 || nota > 10; }
     }
 
-    record Previsao(Nivel nivel, String versaoModelo) { }
+    record Previsao(Nivel nivel, String versaoModelo, Double probabilidade) { }
     record Avaliacao(long id, String competencia, Notas notas, Instant criadaEm, Nivel nivel,
-                     String versaoModelo, Instant classificadaEm) { }
+                     String versaoModelo, Instant classificadaEm, Double probabilidade) { }
+    record Classificacao(long id, Nivel nivel, String versaoModelo, Instant classificadaEm, Double probabilidade) { }
 
     interface Avaliacoes {
         Avaliacao salvar(String titular, String competencia, Notas notas);
         List<Avaliacao> listar(String titular);
+        List<Classificacao> classificacoes(String titular, long id);
         Optional<Avaliacao> buscar(String titular, long id);
         Avaliacao classificar(String titular, long id, Previsao previsao, Instant instante);
     }
@@ -53,6 +55,11 @@ final class Competencias {
 
     Avaliacao buscar(String titular, long id) {
         return avaliacoes.buscar(titular, id).orElseThrow(NaoEncontrada::new);
+    }
+
+    List<Classificacao> classificacoes(String titular, long id) {
+        buscar(titular, id);
+        return avaliacoes.classificacoes(titular, id);
     }
 
     Avaliacao classificar(String titular, long id) {

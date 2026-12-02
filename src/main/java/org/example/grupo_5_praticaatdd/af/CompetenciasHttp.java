@@ -52,6 +52,11 @@ class CompetenciasHttp {
         return competencias.buscar(token.getSubject(), id);
     }
 
+    @GetMapping("/{id}/classificacoes")
+    List<Competencias.Classificacao> classificacoes(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
+        return competencias.classificacoes(token.getSubject(), id);
+    }
+
     @PostMapping("/{id}/classificacao")
     Competencias.Avaliacao classificar(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
         return competencias.classificar(token.getSubject(), id);

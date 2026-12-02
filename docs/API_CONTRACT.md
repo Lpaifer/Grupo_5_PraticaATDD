@@ -422,3 +422,9 @@ em `api`. `ConsultarRanking` mantém a anotação Spring `@Service`, mas consult
 `LeituraRankingPort`. O `JpaRankingAdapter` implementa essa porta usando o repository
 existente. A [evidência do Desafio 2](arquitetura/evidencias/desafio-2/dependencias.md)
 registra a substituição por Mockito/fake sem alterar este contrato HTTP.
+
+## AF-03 e AF-04
+
+POST interno `/predict` recebe três inteiros de 0 a 10 (teoria, pratica, aplicacao). A resposta contém nivel, versaoModelo e probabilidade numérica entre 0 e 1. Entradas inválidas resultam em 422.
+
+POST `/api/avaliacoes/{id}/classificacao` retorna a avaliação atualizada e acrescenta uma classificação. GET `/api/avaliacoes/{id}/classificacoes` retorna uma lista com id, nivel, versaoModelo, classificadaEm e probabilidade, em ordem decrescente de registro. Uma avaliação própria pendente retorna 200 com lista vazia. Para outro titular ou ID inexistente, o colaborador recebe 404. A rota exige JWT e papel COLABORADOR. Registros legados podem conter null. Falhas do modelo retornam 503 no Spring e preservam o estado anterior.

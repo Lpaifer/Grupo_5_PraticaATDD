@@ -12,6 +12,14 @@ class CompetenciasTest {
     private final Competencias casos = new Competencias(repositorio, modelo);
 
     @Test
+    void historicoExigeTitular() {
+        assertThrows(Competencias.NaoEncontrada.class, () -> casos.classificacoes("bruno", 10L));
+        verify(repositorio).buscar("bruno", 10L);
+        verifyNoMoreInteractions(repositorio);
+        verifyNoInteractions(modelo);
+    }
+
+    @Test
     void naoChamaModeloParaAvaliacaoDeOutroTitular() {
         when(repositorio.buscar("bruno", 10L)).thenReturn(Optional.empty());
         assertThrows(Competencias.NaoEncontrada.class, () -> casos.classificar("bruno", 10L));
@@ -23,7 +31,7 @@ class CompetenciasTest {
     @Test
     void preservaAvaliacaoQuandoModeloFalha() {
         var notas = new Competencias.Notas(5, 6, 7);
-        var avaliacao = new Competencias.Avaliacao(10, "COMUNICACAO", notas, Instant.EPOCH, null, null, null);
+        var avaliacao = new Competencias.Avaliacao(10, "COMUNICACAO", notas, Instant.EPOCH, null, null, null, null);
         when(repositorio.buscar("ana", 10L)).thenReturn(Optional.of(avaliacao));
         when(modelo.prever(notas)).thenThrow(new Competencias.ModeloIndisponivel(new IllegalStateException()));
         assertThrows(Competencias.ModeloIndisponivel.class, () -> casos.classificar("ana", 10L));

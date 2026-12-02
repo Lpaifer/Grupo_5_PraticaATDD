@@ -1,5 +1,5 @@
-function entrar(usuario) {
-  cy.visit('/')
+function entrar(usuario, visitar = true) {
+  if (visitar) cy.visit('/')
   cy.get('input[name=login]').type(usuario)
   cy.env(['senhaAf']).then(({ senhaAf }) => {
     cy.get('input[name=senha]').type(senhaAf, { log: false })
@@ -16,12 +16,48 @@ describe('AF pelo gateway', () => {
     cy.get('input[name=aplicacao]').type('8')
     cy.intercept('POST', '/api/avaliacoes').as('avaliacao')
     cy.contains('button', 'Salvar avaliação').click()
-    cy.wait('@avaliacao').its('response.statusCode').should('eq', 201)
+    cy.wait('@avaliacao').then(({ response }) => {
+      expect(response.statusCode).to.eq(201)
+      cy.wrap(response.body.id).as('idCriado')
+    })
     cy.get('.af-lista > li').first().within(() => {
       cy.contains('button', 'Consultar classificação').click()
       cy.contains('Avançado').should('be.visible')
       cy.contains('Modelo').should('be.visible')
+      cy.contains(/Probabilidade estimada.*%/).should('be.visible')
+      cy.contains('button', 'Reclassificar').click()
+      cy.contains('button', 'Ver classificações').click()
+      cy.get('ol li').should('have.length', 2)
     })
+    cy.reload()
+    entrar('ana', false)
+    cy.get('.af-lista > li').first().within(() => {
+      cy.contains('button', 'Ver classificações').click()
+      cy.get('ol li').should('have.length', 2)
+    })
+    cy.get('@idCriado').then(id => {
+      cy.env(['senhaAf']).then(({ senhaAf }) => {
+        cy.request({ method: 'POST', url: '/api/auth/login', body: { login: 'bruno', senha: senhaAf }, log: false })
+          .then(({ body }) => cy.request({ url: '/api/avaliacoes/' + id + '/classificacoes',
+            headers: { Authorization: 'Bearer ' + body.token }, failOnStatusCode: false, log: false }))
+          .its('status').should('eq', 404)
+      })
+    })
+  })
+
+  it('indica dados legados e preserva a classificação visível após falha', () => {
+    const legado = { id: 12, competencia: 'COMUNICACAO', notas: { teoria: 5, pratica: 6, aplicacao: 7 },
+      nivel: 'INTERMEDIARIO', versaoModelo: 'legado', probabilidade: null }
+    cy.intercept('GET', '/api/avaliacoes', [legado])
+    cy.intercept('GET', '/api/avaliacoes/12/classificacoes', [{ ...legado, id: 1 }])
+    cy.intercept('POST', '/api/avaliacoes/12/classificacao', { statusCode: 503, body: { detail: 'Modelo indisponível' } })
+    entrar('ana')
+    cy.contains(/Probabilidade estimada indisponível/).should('be.visible')
+    cy.contains('button', 'Ver classificações').click()
+    cy.contains('ol li', 'legado').should('be.visible')
+    cy.contains('button', 'Reclassificar').click()
+    cy.get('[role=alert]').should('be.visible')
+    cy.contains('ol li', 'legado').should('be.visible')
   })
 
   it('mostra a recomendação com uma fonte do guia institucional', () => {
