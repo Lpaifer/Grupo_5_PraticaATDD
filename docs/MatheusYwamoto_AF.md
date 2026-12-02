@@ -13,7 +13,7 @@
 
 ## Como validar
 ```sh
-cd services && mvn -pl ia -am test
+./mvnw -f services/ia/pom.xml test
 docker compose up --build
 cd frontend && npx cypress run --config-file cypress.af.config.js --spec cypress/af/guias.cy.js
 ```

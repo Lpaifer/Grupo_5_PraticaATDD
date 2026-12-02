@@ -35,7 +35,19 @@ class GuiasSelecionadosTest {
 
     @Test
     void selecaoVaziaNaRequisicaoEhRejeitada() throws Exception {
-        MockMvcBuilders.standaloneSetup(new OrientacaoHttp(orientacao)).build()
+        MockMvcBuilders.standaloneSetup(new OrientacaoHttp(orientacao))
+                .setCustomArgumentResolvers(new org.springframework.web.method.support.HandlerMethodArgumentResolver() {
+                    public boolean supportsParameter(org.springframework.core.MethodParameter p) {
+                        return p.getParameterType() == org.springframework.security.oauth2.jwt.Jwt.class;
+                    }
+                    public Object resolveArgument(org.springframework.core.MethodParameter p,
+                            org.springframework.web.method.support.ModelAndViewContainer m,
+                            org.springframework.web.context.request.NativeWebRequest r,
+                            org.springframework.web.bind.support.WebDataBinderFactory b) {
+                        return org.springframework.security.oauth2.jwt.Jwt.withTokenValue("token")
+                                .header("alg", "RS256").subject("ana").build();
+                    }
+                }).build()
                 .perform(post("/api/ia/recomendacoes").contentType("application/json")
                         .content("{\"objetivo\":\"feedback\",\"guias\":[]}"))
                 .andExpect(status().isBadRequest());
