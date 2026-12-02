@@ -116,3 +116,5 @@
   .af-grid { grid-template-columns: 1fr; }
   .af-login { margin: 2rem 1rem; }
 }
+
+.af-guia { display: grid; gap: .35rem; margin-top: .6rem; }

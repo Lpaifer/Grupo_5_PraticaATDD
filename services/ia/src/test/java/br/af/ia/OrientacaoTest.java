@@ -53,10 +53,10 @@ class OrientacaoTest {
 
     @Test
     void cursoAusenteDoCatalogoNaoProduzRecomendacao() {
-        when(indice.recuperar("Quero praticar")).thenReturn(List.of(
+        when(indice.recuperar("Quero praticar", java.util.Set.of())).thenReturn(List.of(
                 new Orientacao.Fonte("fonte", "Guia", "1", "Curso indisponível", "Trecho correspondente")));
         when(aprendizagem.cursos("contexto-titular")).thenReturn(List.of(new Orientacao.Curso(1, "Curso atual")));
-        assertEquals("SEM_EVIDENCIA", casos.recomendar(identidade, "Quero praticar").estado());
+        assertEquals("SEM_EVIDENCIA", casos.recomendar(identidade, "Quero praticar", java.util.Set.of()).estado());
         verifyNoInteractions(assistente);
     }
 }

@@ -3,6 +3,7 @@ package br.af.ia;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -29,7 +30,8 @@ final class Orientacao {
 
     interface Indice {
         List<Fonte> prontas();
-        List<Fonte> recuperar(String consulta);
+        /** Seleção vazia significa todos os guias. */
+        List<Fonte> recuperar(String consulta, Set<String> guias);
     }
 
     interface Aprendizagem {
@@ -63,9 +65,16 @@ final class Orientacao {
     }
 
     List<Fonte> fontes() { return indice.prontas(); }
+    Fonte fonte(String id) {
+        return indice.prontas().stream().filter(fonte -> fonte.id().equals(id)).findFirst()
+                .orElseThrow(FonteNaoEncontrada::new);
+    }
 
-    Recomendacao recomendar(Identidade identidade, String objetivo) {
-        var fontes = indice.recuperar(objetivo);
+    Recomendacao recomendar(Identidade identidade, String objetivo, Set<String> guias) {
+        if (!guias.isEmpty() && !indice.prontas().stream().map(Fonte::id).toList().containsAll(guias)) {
+            throw new FonteNaoEncontrada();
+        }
+        var fontes = indice.recuperar(objetivo, guias);
         if (fontes.isEmpty()) {
             return semEvidencia();
         }
@@ -121,6 +130,7 @@ final class Orientacao {
     }
 
     static final class NaoEncontrado extends RuntimeException { }
+    static final class FonteNaoEncontrada extends RuntimeException { }
     static final class Conflito extends RuntimeException { }
     static final class SemAutorizacao extends RuntimeException { }
     static final class Indisponivel extends RuntimeException {

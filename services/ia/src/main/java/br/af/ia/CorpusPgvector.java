@@ -6,6 +6,7 @@ import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -54,7 +55,7 @@ class CorpusPgvector implements Orientacao.Indice {
     }
 
     @Override
-    public List<Orientacao.Fonte> recuperar(String consulta) {
+    public List<Orientacao.Fonte> recuperar(String consulta, Set<String> guias) {
         if (prontas().isEmpty()) {
             throw new Orientacao.Indisponivel("As fontes ainda estão sendo indexadas.");
         }
@@ -64,7 +65,9 @@ class CorpusPgvector implements Orientacao.Indice {
                 .query((rs, linha) -> new Temas(rs.getString("id"), (String[]) rs.getArray("temas").getArray()))
                 .list().stream()
                 .filter(fonte -> Arrays.stream(fonte.termos()).anyMatch(temasDaConsulta::contains))
-                .map(Temas::id).toList();
+                .map(Temas::id)
+                .filter(id -> guias.isEmpty() || guias.contains(id))
+                .toList();
         if (candidatas.isEmpty()) {
             return List.of();
         }

@@ -8,10 +8,31 @@ const fontes = ref([])
 const resultado = ref(null)
 const consultando = ref(false)
 const erro = ref('')
+const selecionados = ref([])
+const guia = ref(null)
+const abrindo = ref('')
+
+async function abrirGuia(id) {
+  if (guia.value?.id === id) {
+    guia.value = null
+    return
+  }
+  abrindo.value = id
+  guia.value = null
+  erro.value = ''
+  try {
+    guia.value = await apiRequest(`/api/ia/fontes/${encodeURIComponent(id)}`)
+  } catch (falha) {
+    erro.value = falha.message
+  } finally {
+    abrindo.value = ''
+  }
+}
 
 async function carregarFontes() {
   try {
     fontes.value = await apiRequest('/api/ia/fontes')
+    selecionados.value = selecionados.value.filter(id => fontes.value.some(fonte => fonte.id === id))
     erro.value = ''
   } catch (falha) {
     erro.value = falha.message
@@ -23,7 +44,9 @@ async function recomendar() {
   resultado.value = null
   erro.value = ''
   try {
-    resultado.value = await enviar('/api/ia/recomendacoes', { objetivo: objetivo.value.trim() })
+    const pedido = { objetivo: objetivo.value.trim() }
+    if (selecionados.value.length) pedido.guias = [...selecionados.value]
+    resultado.value = await enviar('/api/ia/recomendacoes', pedido)
   } catch (falha) {
     erro.value = falha.message
   } finally {
@@ -45,6 +68,9 @@ onMounted(carregarFontes)
             <textarea v-model="objetivo" maxlength="500" rows="3" required
                       placeholder="Quero escrever mensagens claras no trabalho." />
           </label>
+          <p>{{ selecionados.length
+            ? `Busca restrita a ${selecionados.length} guia(s) selecionado(s).`
+            : 'Busca em todos os guias. Marque guias ao lado para restringir.' }}</p>
           <button :disabled="consultando || !objetivo.trim()">{{ consultando ? 'Consultando fontes…' : 'Recomendar cursos' }}</button>
         </form>
         <div v-if="resultado" class="af-result" aria-live="polite">
@@ -67,8 +93,22 @@ onMounted(carregarFontes)
         <p v-if="fontes.length === 0">Nenhuma fonte disponível. No primeiro acesso, aguarde a indexação.</p>
         <ul v-else class="af-lista">
           <li v-for="fonte in fontes" :key="fonte.id">
-            <strong>{{ fonte.titulo }}</strong>
+            <label class="af-inline">
+              <input v-model="selecionados" type="checkbox" :value="fonte.id" :disabled="consultando">
+              <strong>{{ fonte.titulo }}</strong>
+            </label>
             <small>Versão {{ fonte.versao }}</small>
+            <button type="button" class="af-secondary" :disabled="Boolean(abrindo)"
+                    :aria-expanded="guia?.id === fonte.id"
+                    :aria-label="`${guia?.id === fonte.id ? 'Fechar' : 'Abrir'} ${fonte.titulo}`"
+                    @click="abrirGuia(fonte.id)">
+              {{ abrindo === fonte.id ? 'Abrindo…' : guia?.id === fonte.id ? 'Fechar guia' : 'Abrir guia' }}
+            </button>
+            <article v-if="guia?.id === fonte.id" class="af-guia">
+              <h3>{{ guia.titulo }}</h3>
+              <small>Versão {{ guia.versao }} · Curso relacionado: {{ guia.curso }}</small>
+              <blockquote>{{ guia.trecho }}</blockquote>
+            </article>
           </li>
         </ul>
       </section>
