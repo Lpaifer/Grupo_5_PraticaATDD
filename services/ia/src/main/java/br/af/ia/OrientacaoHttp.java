@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +33,8 @@ class OrientacaoHttp {
 
     OrientacaoHttp(Orientacao orientacao) { this.orientacao = orientacao; }
 
-    record Objetivo(@NotBlank @Size(max = 500) String objetivo) { }
+    record Objetivo(@NotBlank @Size(max = 500) String objetivo,
+                    @Size(min = 1, max = 20) List<@NotBlank @Size(max = 40) String> guias) { }
     record Solicitacao(@NotBlank @Size(max = 500) String objetivo, @NotNull Boolean autorizaLeitura) { }
     record Decisao(@NotNull Boolean aprovado) { }
     record Progresso(@NotNull Boolean concluida) { }
@@ -45,7 +47,8 @@ class OrientacaoHttp {
 
     @PostMapping("/recomendacoes")
     Orientacao.Recomendacao recomendar(@AuthenticationPrincipal Jwt token, @Valid @RequestBody Objetivo entrada) {
-        return orientacao.recomendar(identidade(token), entrada.objetivo());
+        var guias = entrada.guias() == null ? Set.<String>of() : Set.copyOf(entrada.guias());
+        return orientacao.recomendar(identidade(token), entrada.objetivo(), guias);
     }
 
     @PostMapping("/planos")
