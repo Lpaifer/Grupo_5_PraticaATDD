@@ -7,7 +7,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 final class Orientacao {
-    enum Estado { RASCUNHO, ATIVO, REJEITADO }
+    enum Estado { RASCUNHO, ATIVO, REJEITADO, CONCLUIDO }
     record Identidade(String titular, String token) { }
     record Fonte(String id, String titulo, String versao, String curso, String trecho) { }
     record Curso(long id, String nome) { }
@@ -17,8 +17,15 @@ final class Orientacao {
     record AcaoProposta(String descricao, long cursoId) { }
     record Rascunho(String titulo, List<AcaoProposta> acoes) { }
     record Acao(int id, String descricao, long cursoId, String curso, boolean concluida) { }
+    record Progresso(int totalAcoes, long acoesConcluidas, int percentual) { }
     record Plano(UUID id, String objetivo, String titulo, Estado estado, List<String> ferramentas,
-                 Instant criadoEm, Instant decididoEm, List<Acao> acoes) { }
+                 Instant criadoEm, Instant decididoEm, Instant autorizadoEm, List<Acao> acoes) {
+        public Progresso getProgresso() {
+            long concluidas = acoes.stream().filter(Acao::concluida).count();
+            int percentual = acoes.isEmpty() ? 0 : (int) Math.round(100.0 * concluidas / acoes.size());
+            return new Progresso(acoes.size(), concluidas, percentual);
+        }
+    }
 
     interface Indice {
         List<Fonte> prontas();
@@ -36,7 +43,7 @@ final class Orientacao {
     }
 
     interface Planos {
-        Plano criar(String titular, String objetivo, String titulo, List<Acao> acoes);
+        Plano criar(String titular, String objetivo, String titulo, List<Acao> acoes, Instant autorizadoEm);
         List<Plano> listar(String titular);
         Optional<Plano> buscar(String titular, UUID id);
         Plano decidir(String titular, UUID id, Estado estado);
@@ -80,6 +87,7 @@ final class Orientacao {
         if (!autorizacao) {
             throw new SemAutorizacao();
         }
+        var autorizadoEm = Instant.now();
         var cursos = aprendizagem.cursos(identidade.token());
         if (cursos.isEmpty()) {
             throw new Indisponivel("Cadastre cursos antes de gerar um plano.");
@@ -98,7 +106,7 @@ final class Orientacao {
                     .orElseThrow(() -> new Indisponivel("A IA indicou um curso fora do catálogo."));
             acoes.add(new Acao(acoes.size() + 1, limitar(proposta.descricao(), 260), curso.id(), curso.nome(), false));
         }
-        return planos.criar(identidade.titular(), objetivo, limitar(rascunho.titulo(), 160), acoes);
+        return planos.criar(identidade.titular(), objetivo, limitar(rascunho.titulo(), 160), acoes, autorizadoEm);
     }
 
     List<Plano> listar(String titular) { return planos.listar(titular); }

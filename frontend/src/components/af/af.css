@@ -100,6 +100,11 @@
 .af-acoes button { margin-top: .3rem; }
 .af-lista small { color: #3d534b; }
 .af-status { padding: .15rem .5rem; border-radius: .35rem; background: #e6f4e9; color: #174a35; font-size: .83rem; }
+.af-progresso { display: grid; gap: .3rem; }
+.af-progresso progress { width: 100%; height: .65rem; border: 0; border-radius: .35rem; overflow: hidden; background: #e6f4e9; accent-color: #126b57; }
+.af-progresso progress::-webkit-progress-bar { background: #e6f4e9; }
+.af-progresso progress::-webkit-progress-value { background: #126b57; }
+.af-progresso progress::-moz-progress-bar { background: #126b57; }
 .af-result { margin-top: 1rem; }
 .af-result blockquote { border-left: 2px solid #126b57; padding-left: .6rem; margin: .3rem 0; }
 .af-demo { margin-top: .8rem; font-size: .9rem; }

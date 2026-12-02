@@ -8,7 +8,15 @@ const autorizado = ref(false)
 const planos = ref([])
 const ocupado = ref(false)
 const erro = ref('')
-const estados = { RASCUNHO: 'Aguardando sua decisão', ATIVO: 'Ativo', REJEITADO: 'Rejeitado' }
+const estados = { RASCUNHO: 'Aguardando sua decisão', ATIVO: 'Ativo', REJEITADO: 'Rejeitado', CONCLUIDO: 'Concluído' }
+
+function progresso(plano) {
+  if (plano.progresso) return plano.progresso
+  // Compatibilidade com respostas anteriores que ainda não incluem o resumo.
+  const totalAcoes = plano.acoes.length
+  const acoesConcluidas = plano.acoes.filter(acao => acao.concluida).length
+  return { totalAcoes, acoesConcluidas, percentual: totalAcoes ? Math.round(100 * acoesConcluidas / totalAcoes) : 0 }
+}
 
 function inserir(plano) {
   const indice = planos.value.findIndex(item => item.id === plano.id)
@@ -83,6 +91,16 @@ onMounted(async () => {
             </div>
             <span>{{ plano.objetivo }}</span>
             <small>Gerado em {{ dataCurta(plano.criadoEm) }}</small>
+            <small v-if="plano.autorizadoEm">Leitura do histórico autorizada em {{ dataCurta(plano.autorizadoEm) }}</small>
+            <small v-else>Autorização não registrada</small>
+            <div class="af-progresso" aria-live="polite">
+              <small :id="`progresso-${plano.id}`">
+                {{ progresso(plano).acoesConcluidas }} de {{ progresso(plano).totalAcoes }} ações concluídas
+                · {{ progresso(plano).percentual }}%
+              </small>
+              <progress :value="progresso(plano).percentual" max="100"
+                        :aria-labelledby="`progresso-${plano.id}`" />
+            </div>
             <ul class="af-acoes">
               <li v-for="acao in plano.acoes" :key="acao.id">
                 {{ acao.descricao }}
