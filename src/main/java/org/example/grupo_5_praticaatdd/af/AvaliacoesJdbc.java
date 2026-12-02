@@ -40,13 +40,32 @@ class AvaliacoesJdbc implements Competencias.Avaliacoes {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public Competencias.Avaliacao classificar(String titular, long id, Competencias.Previsao previsao, Instant instante) {
-        return banco.sql("""
-                update af_avaliacoes set nivel = ?, versao_modelo = ?, classificada_em = ?
+        var atual = banco.sql("""
+                update af_avaliacoes set nivel = ?, versao_modelo = ?, classificada_em = ?, probabilidade = ?
                 where titular = ? and id = ? returning *
                 """).param(previsao.nivel().name()).param(previsao.versaoModelo())
-                .param(OffsetDateTime.ofInstant(instante, ZoneOffset.UTC)).param(titular).param(id)
+                .param(OffsetDateTime.ofInstant(instante, ZoneOffset.UTC)).param(previsao.probabilidade()).param(titular).param(id)
                 .query(AvaliacoesJdbc::mapear).optional().orElseThrow(Competencias.NaoEncontrada::new);
+        banco.sql("""
+                insert into af_classificacoes(avaliacao_id, nivel, versao_modelo, probabilidade, classificada_em)
+                select id, nivel, versao_modelo, probabilidade, classificada_em from af_avaliacoes where id = ?
+                """).param(id).update();
+        return atual;
+    }
+
+    @Override
+    public List<Competencias.Classificacao> classificacoes(String titular, long id) {
+        return banco.sql("""
+                select c.* from af_classificacoes c join af_avaliacoes a on a.id = c.avaliacao_id
+                where a.titular = ? and a.id = ? order by c.id desc
+                """).param(titular).param(id).query((rs, linha) -> {
+                    var instante = rs.getObject("classificada_em", OffsetDateTime.class);
+                    return new Competencias.Classificacao(rs.getLong("id"), Competencias.Nivel.valueOf(rs.getString("nivel")),
+                            rs.getString("versao_modelo"), instante == null ? null : instante.toInstant(),
+                            rs.getObject("probabilidade", Double.class));
+                }).list();
     }
 
     private static Competencias.Avaliacao mapear(ResultSet rs, int linha) throws SQLException {
@@ -56,6 +75,6 @@ class AvaliacoesJdbc implements Competencias.Avaliacoes {
                 new Competencias.Notas(rs.getInt("teoria"), rs.getInt("pratica"), rs.getInt("aplicacao")),
                 rs.getObject("criada_em", OffsetDateTime.class).toInstant(),
                 nivel == null ? null : Competencias.Nivel.valueOf(nivel), rs.getString("versao_modelo"),
-                classificada == null ? null : classificada.toInstant());
+                classificada == null ? null : classificada.toInstant(), rs.getObject("probabilidade", Double.class));
     }
 }

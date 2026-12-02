@@ -1,4 +1,5 @@
 import os
+import pickle
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -23,12 +24,13 @@ class Notas(BaseModel):
 class Previsao(BaseModel):
     nivel: Literal["BASICO", "INTERMEDIARIO", "AVANCADO"]
     versaoModelo: str
+    probabilidade: float = Field(ge=0, le=1, allow_inf_nan=False)
 
 
 def modelo_atual():
     try:
         return ativo(VOLUME, BASELINE)
-    except (OSError, KeyError, ValueError) as exc:
+    except (OSError, EOFError, pickle.UnpicklingError, KeyError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="Modelo indisponível") from exc
 
 
@@ -42,4 +44,10 @@ def health():
 def prever(notas: Notas):
     modelo, meta = modelo_atual()
     features = [getattr(notas, feature) for feature in FEATURES]
-    return Previsao(nivel=modelo.predict([features])[0], versaoModelo=meta["versaoModelo"])
+    try:
+        nivel = modelo.predict([features])[0]
+        indice = list(modelo.classes_).index(nivel)
+        probabilidade = modelo.predict_proba([features])[0][indice]
+        return Previsao(nivel=nivel, versaoModelo=meta["versaoModelo"], probabilidade=probabilidade)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Previsão indisponível") from exc

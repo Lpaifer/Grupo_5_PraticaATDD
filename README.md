@@ -48,8 +48,8 @@ O cadastro de colaboradores e cursos reaproveita a AC1. As conclusões, recompen
 | --- | --- | --- | --- |
 | Beatriz Canaveze Fontolan Soares · 235099 | **AF-01 · Registrar avaliação** | Entrada de RF02 | O colaborador salva as notas de teoria, prática e aplicação. Nota inválida é rejeitada. [Caso de uso](src/main/java/org/example/grupo_5_praticaatdd/af/Competencias.java) |
 | Beatriz Canaveze Fontolan Soares · 235099 | **AF-02 · Acompanhar evolução** | RF02 | O histórico individual mostra notas, datas, níveis e versões calculadas. [Tela](frontend/src/components/af/AfAvaliacoes.vue) |
-| Leonardo Godinho da Silva · 236764 | **AF-03 · Classificar no FastAPI** | RF02 | O endpoint interno recebe as três notas e devolve nível e versão do modelo ativo. [API Python](services/ml/af_ml/api.py) |
-| Leonardo Godinho da Silva · 236764 | **AF-04 · Integrar classificação e histórico** | RF02, RNF01 | Aprendizagem consulta o FastAPI e grava o resultado. Uma indisponibilidade mantém a avaliação para nova tentativa. [Adapter REST](src/main/java/org/example/grupo_5_praticaatdd/af/PrevisaoFastApi.java) |
+| Leonardo Godinho da Silva · 236764 | **AF-03 · Probabilidade estimada do nível previsto** | RF02 | O endpoint interno recebe as três notas e devolve nível, versão e probabilidade da classe prevista pelo modelo ativo. [API Python](services/ml/af_ml/api.py) |
+| Leonardo Godinho da Silva · 236764 | **AF-04 · Histórico de reclassificações** | RF02, RNF01 | Aprendizagem grava a previsão atual e o histórico em uma transação. [Relatório e demonstração](docs/Leonardo_AF.md). Uma indisponibilidade mantém a avaliação para nova tentativa. [Adapter REST](src/main/java/org/example/grupo_5_praticaatdd/af/PrevisaoFastApi.java) |
 | Lucas Paifer · 236576 | **AF-05 · Solicitar treinamento** | RF05, RNF02 | O gestor pode iniciar uma nova tentativa a partir de um treino com falha. A API registra o novo job e a outbox na mesma transação, preserva o original e vincula as duas solicitações. [Persistência](services/treinamento/src/main/java/br/af/treinamento/JobsJdbc.java) |
 | Lucas Paifer · 236576 | **AF-06 · Acompanhar treinamento** | RF05 | O gestor filtra suas solicitações por estado. O painel mantém o filtro durante as atualizações e exibe a versão concluída ou o código de falha. [Painel](frontend/src/components/af/AfTreinos.vue) |
 | Matheus Arizono · 235912 | **AF-07 · Disponibilizar fontes** | RF03 | A IA indexa três guias fictícios e lista título e versão. Reiniciar a IA preserva as fontes disponíveis. [Corpus](services/ia/src/main/resources/db/migration/V1__corpus_e_orientacao.sql) |
@@ -152,7 +152,7 @@ flowchart LR
         aprendizagem -->|"JDBC"| db_aprendizagem
         ia -->|"JDBC"| db_ia
         jobs -->|"JDBC"| db_jobs
-        aprendizagem -->|"REST /predict"| ml
+        aprendizagem -->|"REST /predict: nível, versão, probabilidade"| ml
         ia -->|"REST · catálogo e histórico autorizado"| aprendizagem
         ia -->|"HTTP via Spring AI"| ollama
         jobs -->|"AMQP · jobs"| mq
@@ -164,6 +164,8 @@ flowchart LR
     end
     pessoa -->|"HTTP pelo navegador"| web
 ```
+
+O PostgreSQL de Aprendizagem mantém a avaliação atual e a sequência de classificações. A consulta ao histórico usa apenas esse banco.
 
 #### Nível 3 · Componentes
 
@@ -196,14 +198,16 @@ flowchart LR
     end
 ```
 
+O adaptador FastAPI seleciona a probabilidade pelo índice da classe prevista. O adaptador JDBC atualiza a avaliação e insere o histórico em uma transação.
+
 #### Nível 4 · Código da classificação
 
 O controller lê o titular do token. O caso de uso busca a avaliação desse titular antes de invocar ML e grava o nível e a versão no histórico.
 
 ```mermaid
 classDiagram
-    CompetenciasHttp --> Competencias : classificar(titular, id)
-    Competencias --> Avaliacoes : buscar e classificar
+    CompetenciasHttp --> Competencias : classificar ou consultar histórico
+    Competencias --> Avaliacoes : buscar, classificar e listar registros
     Competencias --> Modelo : prever(notas)
     AvaliacoesJdbc ..|> Avaliacoes
     PrevisaoFastApi ..|> Modelo
@@ -232,7 +236,7 @@ O fluxo de treinamento começa em `POST /api/treinamentos`. Job e outbox são gr
 | Fluxo | Rotas e resultado |
 | --- | --- |
 | Autenticação e catálogo | `POST /api/auth/login` emite JWT. `GET /api/cursos` consulta o catálogo. |
-| Avaliações | `POST /api/avaliacoes` salva notas inteiras de 0 a 10. `GET /api/avaliacoes` lista o histórico do titular. `POST /api/avaliacoes/{id}/classificacao` devolve nível e versão. |
+| Avaliações | `POST /api/avaliacoes` salva notas inteiras de 0 a 10. `GET /api/avaliacoes` lista o histórico do titular. `POST /api/avaliacoes/{id}/classificacao` devolve nível, versão e probabilidade. `GET /api/avaliacoes/{id}/classificacoes` lista as classificações persistidas da avaliação. |
 | Treinamento | `POST /api/treinamentos` aceita `versaoDataset` e `Idempotency-Key`. `POST /api/treinamentos/{id}/retentativas` usa o dataset do treino com falha e devolve `202` com um novo `jobId` e o `jobOrigemId`. Repetir a mesma solicitação com a mesma chave devolve o mesmo job. `GET /api/treinamentos` lista os pedidos do gestor. |
 | RAG | `GET /api/ia/fontes` lista guias indexados. `POST /api/ia/recomendacoes` apresenta cursos, fontes e trechos ou devolve `SEM_EVIDENCIA`. |
 | Orientação | `POST /api/ia/planos` exige consentimento para gerar rascunho. `POST /api/ia/planos/{id}/decisao` aprova ou rejeita. `PATCH /api/ia/planos/{id}/acoes/{acaoId}` registra progresso. |
