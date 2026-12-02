@@ -1,0 +1,52 @@
+{
+  "eventId": "e99bf98e-3b1f-574c-a087-57b5dfe1bc0b",
+  "jobId": "3478b79e-3a44-49aa-9cbc-29daa065bcf5",
+  "tipo": "training.completed.v1",
+  "ocorridoEm": "2026-12-02T22:42:55.654044+00:00",
+  "versaoModelo": "ml-3478b79e-3a44-49aa-9cbc-29daa065bcf5",
+  "acuracia": 0.8542,
+  "metricasPorClasse": [
+    {
+      "nivel": "BASICO",
+      "precisao": 0.8774,
+      "recall": 0.8942,
+      "f1": 0.8857,
+      "suporte": 104,
+      "acertos": 93,
+      "erros": 11,
+      "previsoes": {
+        "BASICO": 93,
+        "INTERMEDIARIO": 11,
+        "AVANCADO": 0
+      }
+    },
+    {
+      "nivel": "INTERMEDIARIO",
+      "precisao": 0.8742,
+      "recall": 0.8516,
+      "f1": 0.8627,
+      "suporte": 155,
+      "acertos": 132,
+      "erros": 23,
+      "previsoes": {
+        "BASICO": 13,
+        "INTERMEDIARIO": 132,
+        "AVANCADO": 10
+      }
+    },
+    {
+      "nivel": "AVANCADO",
+      "precisao": 0.6774,
+      "recall": 0.7241,
+      "f1": 0.7,
+      "suporte": 29,
+      "acertos": 21,
+      "erros": 8,
+      "previsoes": {
+        "BASICO": 0,
+        "INTERMEDIARIO": 8,
+        "AVANCADO": 21
+      }
+    }
+  ]
+}

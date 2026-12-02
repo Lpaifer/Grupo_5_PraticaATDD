@@ -50,7 +50,7 @@ def processar(job_id, dataset):
             time.sleep(tentativa)
         else:
             fim = evento(job_id, "training.completed.v1", versaoModelo=meta["versaoModelo"],
-                          acuracia=meta["acuracia"])
+                          acuracia=meta["acuracia"], metricasPorClasse=meta["metricasPorClasse"])
             salvar_json(recibo, fim)
             return fim
     fim = evento(job_id, "training.failed.v1", codigoErro="TREINO_FALHOU")
