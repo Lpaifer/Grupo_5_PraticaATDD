@@ -23,7 +23,7 @@ public class IaApplication {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers("/api/ia/planos", "/api/ia/planos/**").hasRole("COLABORADOR")
-                        .requestMatchers("/api/ia/fontes", "/api/ia/recomendacoes").authenticated()
+                        .requestMatchers("/api/ia/fontes", "/api/ia/fontes/*", "/api/ia/recomendacoes").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt
                         .decoder(decoder).jwtAuthenticationConverter(TokensAf.autoridades())))
